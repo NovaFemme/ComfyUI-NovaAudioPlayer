@@ -19,8 +19,9 @@ only want something good to look at while your music plays, skip to
 7. [Halo: the view made for watching](#7-halo-the-view-made-for-watching)
 8. [Sequences: record a show, then sit back](#8-sequences-record-a-show-then-sit-back)
 9. [A background picture behind Halo](#9-a-background-picture-behind-halo)
-10. [Tips](#10-tips)
-11. [If you get stuck](#11-if-you-get-stuck)
+10. [Save as video](#10-save-as-video)
+11. [Tips](#11-tips)
+12. [If you get stuck](#12-if-you-get-stuck)
 
 ---
 
@@ -421,6 +422,7 @@ Good to know:
 | **Bass sensitivity** | How easily the bass sets off the pulse, shake and flash. Raise it for quiet or soft music |
 | **Beat flash** | A short brightening on strong beats |
 | **Bass shake (px)** | The picture shudders with the bass |
+| **Shake vibrate** | Turns the shake from a smooth wobble (0) into a fast, buzzing vibration (1) that rattles on every bass note. Needs **Bass shake** above 0 |
 | **Slow drift** | A slow pan and breathe, even with no music |
 | **Slow rotate (°/s)** | Turns the picture slowly. Negative turns the other way |
 | **Colour cycle (°/s)** | Slowly shifts all the picture's colours around the rainbow |
@@ -437,7 +439,58 @@ sequence can fade the picture in or turn up the pulse at the drop.
 
 ---
 
-## 10. Tips
+## 10. Save as video
+
+Turn what you see into a video file, with the song as its soundtrack. It works
+on every view, and is made for sharing a Halo show.
+
+![The Save as video section](images/guide/drawer-video.png)
+
+1. Set up the view the way you like it: settings, colours, background.
+2. Open the drawer (the gear) and open **Save as video**.
+3. Choose:
+   - **Size:** **1080p** is a good default. **720p** is smaller and quicker.
+     **1440p** is sharper. **Square** suits Instagram posts, **Vertical** suits
+     phone stories and shorts. **Node ×2** is twice the size of the view in
+     the node, with the same shape. (Hover over the list to see the exact
+     pixel sizes.)
+   - **FPS:** frames per second. 30 is smooth; 60 is smoother but needs a
+     faster computer.
+   - **Quality:** higher is sharper and makes a bigger file. **High** is a
+     good default.
+   - **Format:** leave on **Auto**. That's MP4 in Chrome, Edge and the ComfyUI
+     desktop app, which plays everywhere, and WebM in Firefox.
+   - **Start from the beginning:** on, the song starts from 0:00. Off, it
+     records from wherever the song is now.
+4. Click **● Record video**. The song plays and a red **● REC** blinks in the
+   corner of the player.
+5. Wait for the song to finish. The video file downloads by itself, named
+   after the song and the view, for example
+   `My Song_halo_20261018-152243.mp4`.
+
+While it records:
+
+- **Only the visualisation is in the video**, at the full size you chose. The
+  buttons, meters and drawer are not.
+- **The sound is the song itself**, at full volume, even if you turned the
+  player down or muted it.
+- **It's real time.** A 3-minute song takes 3 minutes.
+- **Pausing the song pauses the video.** Press play to carry on.
+- **■ Stop & save** finishes early and saves what you have. **Discard** throws
+  it away.
+- **You can change settings while it records,** and the changes are in the
+  video. Playing a [sequence](#8-sequences-record-a-show-then-sit-back) during
+  the recording is a great way to make a show without touching anything.
+- **Keep the browser tab visible.** If you switch to another tab, the picture
+  freezes while the sound carries on.
+- The last video can be downloaded again with the **⬇** button.
+
+If the drawer says *only N fps drawn*, your computer can't draw that size fast
+enough: pick a smaller size or 30 fps and record again.
+
+---
+
+## 11. Tips
 
 - **Big screen?** Turn up **Text size** under **Display**.
 - **Drawer feels cramped?** Drag its left edge to widen it.
@@ -452,7 +505,7 @@ sequence can fade the picture in or turn up the pulse at the drop.
 
 ---
 
-## 11. If you get stuck
+## 12. If you get stuck
 
 Try these first. They fix most problems:
 
@@ -475,6 +528,11 @@ Try these first. They fix most problems:
 | **My sequence folder isn't in the list** | It must be directly inside `backgrounds/`, and the frames must be named with numbers only, like `00001.png`. Press **↻** |
 | **The animation stutters or skips** | Lower **Playback fps**, or export smaller JPG or WebP frames |
 | **The animation stops on one picture** | It reached the last frame with **Loop the sequence** off. Turn loop on, or add more frames |
+| **The picture shakes, but doesn't vibrate** | Raise **Shake vibrate** towards 1. It only works when **Bass shake** is above 0 and there is bass in the song |
+| **I can't find the saved video** | It goes to your browser's downloads folder, like any download. The **⬇** button in Save as video downloads it again |
+| **The video has no sound** | The drawer says *no sound* while recording when the audio couldn't be captured. Press play on the player once, then record again |
+| **The video is choppy** | Choose a smaller **Size** or **30 fps**, close other heavy tabs, and keep the tab visible while it records |
+| **The video won't open on my phone or Mac** | You recorded WebM (Firefox). Record in Chrome or Edge to get MP4 |
 | **There's no Background section** | Backgrounds are only on decorative views. Switch to **Halo**. If it's still missing, restart ComfyUI |
 | **My picture isn't in the list** | Check it's in `ComfyUI/user/nova_player/backgrounds/` (the path is shown under the list), ends in .png, .jpg, .webp or .gif, and isn't over 64 MB. Then press **↻** |
 | **"This image could not be loaded"** | The file is damaged or not really an image, or it was renamed or deleted. Pick another, or press **↻** |

@@ -23,6 +23,8 @@ The end-user guide is separate: `docs/NOVA_PLAYER_USER_GUIDE.md`.
 | **Halo settings** | 24 settings: reaction, spikes, ring shape and tilt, motion (Spin / Rotate (3D) / Spin + rotate / Off, separate speeds), 3D depth, pulse, bubbles. Colour pickers for spikes, tips, ring and bubbles |
 | **Recorded sequences** | Record yourself changing a decorative view's settings, replay it once, N times or looped. A standard feature any renderer opts into with one line |
 | **Background images** | A picture from a folder behind a decorative view, off by default, with its own music-driven effects: bass zoom pulse, blur, darken, saturation, vignette, beat flash, bass shake, drift, rotate, colour cycle. A standard feature any renderer opts into with `backdrop: true` (added 18 Oct) |
+| **Save as video** | Record the active view with the song into an MP4/WebM file (720p–1440p, square, vertical; 24/30/60 fps), saved automatically when the song ends. Every view (added 18 Oct) |
+| **Shake vibrate** | Background setting that turns the bass shake into a buzzing vibration (added 18 Oct) |
 | **Decorative renderer template** | `web/renderers/_template_decorative.js` |
 | **Nodes 2.0 fixes** | The player now fills its node at any zoom, and a freshly placed node gets the whole player |
 | **Settings drawer restyle** | Larger modern controls, visible scrollbar, new "Display" section, double-click a slider to reset |
@@ -111,6 +113,16 @@ sequences. One folder for all views. A missing file shows as "(missing)" and
 the view falls back to its own background. Technical details: TECHNICAL.md →
 Background images.
 
+### 2.2b Save as video
+
+Drawer → **Save as video** → Size / FPS / Quality / Format / Start from the
+beginning → **● Record video**. The song plays, a blinking **● REC** shows in
+the badge row, and when the song ends the file downloads
+(`<song>_<view>_<yyyymmdd-hhmmss>.mp4|webm`). Only the visualisation, at the
+chosen size; audio tapped before volume/mute. Real time; pause pauses; Stop &
+save, Discard, ⬇ download again. Options saved per node (`state.video`).
+Details: TECHNICAL.md → Video export.
+
 ### 2.3 The restyled drawer
 
 - Top block: theme picker, **New / Save as / ✕**, and the **Edits: This node /
@@ -155,6 +167,7 @@ Base: `1d7a4c1`. Apply in this order (each was delivered as a `git am` patch).
 | 11 | Sequences: clock follows the song; drawer keeps its dragged width | host, panel |
 | 12 | Settings drawer: modern controls, visible scrollbar, Display section | panel |
 
+| 16 | Shake vibrate; Save as video | `core/video-export.js` (new), host, engine, state, panel, backdrop |
 | 15 | Background image sequences: numbered frames played with the song, loop | backgrounds.py, routes, `core/backdrop.js`, host, panel |
 | 14 | Background images behind decorative views | new Python module, routes, `core/backdrop.js`, host, registry, panel, Halo |
 
@@ -249,6 +262,8 @@ The dev server writes sequences to a temp folder, never a real user folder.
 | `dev/tests/test_backgrounds.py` | 50 passed |
 | `dev/tests/bgtest.mjs` | 25 passed |
 | `dev/tests/bgseqtest.mjs` | 25 passed |
+| `dev/tests/videotest.mjs` | 25 passed (needs `ffprobe` for the file checks) |
+| `dev/tests/bgtest.mjs` (after commit 16) | 27 passed |
 | `dev/tests/seqtest.mjs` | 30 passed |
 | `dev/tests/halotest.mjs` | 26 passed |
 | `dev/tests/vuenodetest.mjs` | 34 passed |
@@ -291,6 +306,10 @@ drawer.
 - Sequences record settings only, not colours.
 - Background images: no upload button (files go in the folder by hand); one
   image or sequence per node; video files not supported (use frames).
+- Save as video: real time only (no faster-than-real-time render); the
+  browser download is the only destination (no "save to ComfyUI output");
+  frames freeze if the tab is hidden; the whole file is held in memory until
+  saved. Headless/plain Chromium has no H.264 encoder, so the tests see WebM.
 - Looped playback snaps back to the start snapshot at each pass; there is no
   crossfade.
 - Not built: autoplay a sequence when audio starts; remembering the selected
@@ -319,6 +338,10 @@ drawer.
 - [ ] Put a folder of numbered frames in `backgrounds/`, Source → Sequence,
       pick it; it plays with the song, pauses with it, loops (and holds when
       Loop is off)
+- [ ] Save as video on Halo with a background at 1080p: the file downloads when
+      the song ends, opens in a normal player, has sound, and is smooth
+- [ ] In real Chrome the Format "Auto" gives MP4 (H.264); check the file plays
+      on a phone / QuickTime
 - [ ] Background section absent on measurement views
 - [ ] Place a brand-new Nova Player under Nodes 2.0: it has a full-height
       player; zoom in and out: it fills the node

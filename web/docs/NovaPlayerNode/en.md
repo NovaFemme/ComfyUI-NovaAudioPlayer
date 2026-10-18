@@ -182,10 +182,22 @@ For an animation, put numbered frames in a sub-folder
 frame. The drawer shows how long the frames last at that speed.
 
 Effects, separate from the view in front: fit, darken, blur, saturation,
-vignette, **bass zoom pulse** and its sensitivity, beat flash, bass shake,
+vignette, **bass zoom pulse** and its sensitivity, beat flash, bass shake
+(**Shake vibrate** turns it into a buzz),
 slow drift, slow rotate, colour cycle. They are ordinary per-node settings, so
 they can be recorded in a sequence. Restart ComfyUI after updating the pack:
 the image list is a new server route.
+
+## Save as video
+
+Drawer → **Save as video**: choose size (720p, 1080p, 1440p, square, vertical,
+or twice the node), frame rate, quality and format, then **● Record video**.
+The song plays (from the start, unless you untick that) and the active view is
+recorded with the song's audio; when the song ends the file downloads. Only
+the visualisation is recorded, not the controls. It runs in real time; pausing
+the song pauses the recording, **■ Stop & save** saves early, **Discard**
+throws it away. Keep the tab visible while recording. MP4 in Chrome, Edge and
+the desktop app; WebM in Firefox.
 
 ## Where settings are stored
 

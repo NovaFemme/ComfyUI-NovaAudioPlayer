@@ -62,6 +62,7 @@ export const BACKDROP_PARAMS = {
     bgBassGain: { type: "range", min: 0.5, max: 4, step: 0.1, default: 1.5, label: "Bass sensitivity", section: S },
     bgFlash:    { type: "range", min: 0, max: 1, step: 0.05, default: 0, label: "Beat flash", section: S },
     bgShake:    { type: "range", min: 0, max: 24, step: 1, default: 0, label: "Bass shake (px)", section: S },
+    bgShakeBuzz:{ type: "range", min: 0, max: 1, step: 0.05, default: 0, label: "Shake vibrate", section: S },
     bgDrift:    { type: "range", min: 0, max: 1, step: 0.05, default: 0, label: "Slow drift", section: S },
     bgSpin:     { type: "range", min: -10, max: 10, step: 0.5, default: 0, label: "Slow rotate (°/s)", section: S },
     bgHue:      { type: "range", min: 0, max: 90, step: 1, default: 0, label: "Colour cycle (°/s)", section: S },
@@ -299,6 +300,7 @@ function follow(store, sig, dt, gain) {
     store.bdHi = Math.max(raw, hi * (dt > 0 ? Math.pow(0.5, dt / 2) : 1), store.bdLo + 0.08);
     let rel = (raw - store.bdLo) / (store.bdHi - store.bdLo);
     rel = Math.max(0, Math.min(1.5, Math.pow(Math.max(0, rel), 1.4) * gain / 1.5));
+    store.bdRel = rel;                     // un-smoothed: the vibrate effect follows it
 
     const e = store.bdEnv ?? 0;
     store.bdEnv = e + (rel - e) * (rel > e ? smoothingAlpha(0.3, dt || 1 / 60) : smoothingAlpha(0.85, dt || 1 / 60));
@@ -400,10 +402,30 @@ export function drawBackdrop(gfx, rect, sig, onReady) {
         zoom *= 1 + 0.06 * drift * (0.5 + 0.5 * Math.sin(ph * 0.37));
     }
     const shake = p.bgShake || 0;
+    store.bdShakeX = store.bdShakeY = 0;
     if (shake > 0) {
-        const k = shake * Math.min(1, bass);
-        ox += k * (Math.sin(t * 37.1) + Math.sin(t * 23.7 + 1.3)) / 2;
-        oy += k * (Math.sin(t * 31.3 + 0.7) + Math.sin(t * 19.9 + 2.1)) / 2;
+        // Vibrate 0: a smooth wobble that swells with the bass envelope.
+        // Vibrate 1: a buzz — the picture jumps back and forth every frame by
+        // a random amount, and the amount follows the bass as it hits instead
+        // of its smoothed envelope, so it rattles on each note.
+        const v = Math.max(0, Math.min(1, p.bgShakeBuzz || 0));
+        const level = Math.min(1, bass * (1 - v) + (store.bdRel ?? bass) * v);
+        const f = 1 + 5 * v;
+        let sx = (Math.sin(t * 37.1 * f) + Math.sin(t * 23.7 * f + 1.3)) / 2;
+        let sy = (Math.sin(t * 31.3 * f + 0.7) + Math.sin(t * 19.9 * f + 2.1)) / 2;
+        if (v > 0 && dt > 0) {
+            // Back and forth every frame (the fastest motion a screen can
+            // show), with a random size so it rattles rather than ticks.
+            store.bdVib = -(store.bdVib || 1);
+            const jx = store.bdVib * (0.55 + 0.45 * Math.random());
+            const jy = -store.bdVib * (0.55 + 0.45 * Math.random()) * (Math.random() < 0.5 ? 1 : -1);
+            sx = sx * (1 - v) + jx * v;
+            sy = sy * (1 - v) + jy * v;
+        }
+        store.bdShakeX = shake * level * sx;
+        store.bdShakeY = shake * level * sy;
+        ox += store.bdShakeX;
+        oy += store.bdShakeY;
     }
     const rot = store.bdRot;
     if (fit !== "contain") {

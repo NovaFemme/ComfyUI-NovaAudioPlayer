@@ -260,6 +260,7 @@ export class AudioEngine {
     }
 
     _adopt(graph) {
+        this._graph = graph;
         this.analyserL = graph.analyserL;
         this.analyserR = graph.analyserR;
         this.gain = graph.gain;
@@ -286,6 +287,25 @@ export class AudioEngine {
         this.sig.sampleRate = this.analyserL.context.sampleRate;
 
         this.gain.gain.value = this._muted ? 0 : this._volume;
+    }
+
+    /**
+     * A MediaStream of the song for recording (video export), tapped at the
+     * source — before volume and mute, so the file is full level. Returns
+     * { stream, release } or null when there is no audio graph yet.
+     */
+    captureAudio() {
+        if (!this.ensureGraph() || !this._graph || !this._graph.source) return null;
+        try {
+            const src = this._graph.source, ctx = src.context;
+            if (ctx.state === "suspended") ctx.resume().catch(() => {});
+            const dest = ctx.createMediaStreamDestination();
+            src.connect(dest);
+            return { stream: dest.stream, release: () => { try { src.disconnect(dest); } catch { /* gone */ } } };
+        } catch (e) {
+            console.warn("[NovaPlayer] could not capture audio for video:", e.message);
+            return null;
+        }
     }
 
     // -- transport --------------------------------------------------------

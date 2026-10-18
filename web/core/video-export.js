@@ -1,0 +1,249 @@
+/**
+ * video-export.js — save the visualisation, with the song, as a video file.
+ *
+ * Press Record in the drawer's "Video" section: the song plays (from the start
+ * by default) and every frame of the active view is drawn a second time into
+ * an offscreen canvas at the chosen size. That canvas and the song's audio go
+ * into a MediaRecorder; when the song ends (or Stop is pressed) the file is
+ * finished and downloaded by the browser.
+ *
+ * WHAT IS RECORDED
+ *
+ * - Only the visualisation: no buttons, meters, badge row or drawer.
+ * - The song exactly as decoded, tapped before the player's volume and mute,
+ *   so the file has full level even if the player is turned down.
+ * - In real time. A 4-minute song takes 4 minutes. Pausing the song pauses
+ *   the recording; seeking jumps in the video too.
+ *
+ * WHY A SECOND DRAW
+ *
+ * Copying pixels out of the node's canvas would record at the node's size, and
+ * would record whatever is on top of it. Drawing the renderer again into its
+ * own canvas gives a clean frame at 1080p however small the node is. The
+ * offscreen canvas is drawn at the node's *proportions* and scaled up (see
+ * videoScale), so a view looks the same in the file as in the node, only
+ * sharper — line widths and text sizes keep their relationship to the picture.
+ *
+ * FORMAT
+ *
+ * MP4 (H.264 + AAC) where the browser can record it (recent Chrome / Edge /
+ * the ComfyUI desktop app), otherwise WebM (VP9 or VP8 + Opus), which every
+ * Chromium and Firefox can record. "Auto" picks H.264 MP4 when available and
+ * WebM otherwise — never VP9-in-MP4, which plain Chromium would produce for a
+ * bare "video/mp4" and which QuickTime and many editors cannot open.
+ */
+
+/** Output sizes. `null` = the visualisation's own size in the node (×2 for sharpness). */
+export const VIDEO_SIZES = {
+    node:     { label: "Node ×2", wh: null },
+    "720p":   { label: "720p", wh: [1280, 720] },
+    "1080p":  { label: "1080p", wh: [1920, 1080] },
+    "1440p":  { label: "1440p", wh: [2560, 1440] },
+    square:   { label: "Square", wh: [1080, 1080] },
+    vertical: { label: "Vertical", wh: [1080, 1920] },
+};
+
+export const DEFAULT_VIDEO = Object.freeze({
+    size: "1080p",
+    fps: 30,
+    mbps: 12,
+    format: "auto",
+    fromStart: true,
+});
+
+/** Coerce saved options into range. */
+export function normaliseVideo(v) {
+    const o = { ...DEFAULT_VIDEO };
+    if (v && typeof v === "object") {
+        if (typeof v.size === "string" && VIDEO_SIZES[v.size]) o.size = v.size;
+        if (v.fps === 24 || v.fps === 30 || v.fps === 60) o.fps = v.fps;
+        if (typeof v.mbps === "number" && Number.isFinite(v.mbps)) o.mbps = Math.max(2, Math.min(60, v.mbps));
+        if (v.format === "auto" || v.format === "mp4" || v.format === "webm") o.format = v.format;
+        if (typeof v.fromStart === "boolean") o.fromStart = v.fromStart;
+    }
+    return o;
+}
+
+// H.264 + AAC: the MP4 that plays everywhere (QuickTime, phones, editors).
+const MP4 = ["video/mp4;codecs=avc1.640028,mp4a.40.2", "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
+             "video/mp4;codecs=avc1,mp4a"];
+// A browser without an H.264 encoder (plain Chromium) still says yes to bare
+// "video/mp4" and writes VP9 inside it, which many players refuse. Used only
+// when MP4 is asked for by name and nothing better exists.
+const MP4_ANY = ["video/mp4"];
+const WEBM = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
+
+const supported = t => {
+    try { return typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(t); }
+    catch { return false; }
+};
+
+/** Which containers this browser can record. */
+export function videoFormats() {
+    return { mp4: MP4.some(supported), webm: WEBM.some(supported),
+             available: typeof MediaRecorder !== "undefined" &&
+                        typeof HTMLCanvasElement !== "undefined" &&
+                        !!HTMLCanvasElement.prototype.captureStream };
+}
+
+/** The MIME type to record with, or null if none works. */
+export function pickMime(format = "auto") {
+    const order = format === "webm" ? WEBM : format === "mp4" ? [...MP4, ...MP4_ANY] : [...MP4, ...WEBM];
+    return order.find(supported) || null;
+}
+
+export const extFor = mime => (mime && mime.startsWith("video/mp4") ? "mp4" : "webm");
+
+/** Pixel size of the file for the given option and the node's visualisation rect. */
+export function videoSize(size, visW, visH) {
+    const s = VIDEO_SIZES[size] || VIDEO_SIZES[DEFAULT_VIDEO.size];
+    if (s.wh) return { w: s.wh[0], h: s.wh[1] };
+    // Encoders want even dimensions.
+    const even = n => Math.max(2, Math.round(n / 2) * 2);
+    return { w: even(Math.min(3840, visW * 2)), h: even(Math.min(2160, visH * 2)) };
+}
+
+/**
+ * Scale from the drawing's logical size to the file's pixels: the logical
+ * height is the node's visualisation height (within 240..1080), so a view is
+ * laid out as it is in the node and only rendered sharper.
+ */
+export function videoScale(fileH, visH) {
+    const logical = Math.max(240, Math.min(1080, visH || 480));
+    return fileH / logical;
+}
+
+/** A filesystem-friendly name: "<song>_<view>_<yyyymmdd-hhmmss>.<ext>". */
+export function videoFileName(songName, view, ext, date = new Date()) {
+    const base = String(songName || "nova-player").split(/[\\/]/).pop().replace(/\.[^.]+$/, "")
+        .replace(/[^0-9A-Za-z _\-.()]/g, "").replace(/\s+/g, " ").trim().slice(0, 80) || "nova-player";
+    const p = n => String(n).padStart(2, "0");
+    const stamp = `${date.getFullYear()}${p(date.getMonth() + 1)}${p(date.getDate())}-${p(date.getHours())}${p(date.getMinutes())}${p(date.getSeconds())}`;
+    return `${base}_${view}_${stamp}.${ext}`;
+}
+
+/**
+ * One recording: an offscreen canvas, its stream, the song's audio stream,
+ * and a MediaRecorder writing chunks to memory.
+ */
+export class VideoRecording {
+    /**
+     * @param {object} o { width, height, fps, mbps, mime, audio: MediaStream|null }
+     */
+    constructor(o) {
+        this.width = o.width;
+        this.height = o.height;
+        this.fps = o.fps;
+        this.mime = o.mime;
+        this.canvas = document.createElement("canvas");
+        this.canvas.width = o.width;
+        this.canvas.height = o.height;
+        this.ctx = this.canvas.getContext("2d", { alpha: false });
+        this.ctx.fillStyle = "#000";
+        this.ctx.fillRect(0, 0, o.width, o.height);
+        this.chunks = [];
+        this.bytes = 0;
+        this.state = "idle";
+        this.startedAt = 0;
+        this.pausedMs = 0;
+        this._pausedAt = 0;
+
+        // Frame rate 0 + requestFrame(): a frame is taken exactly when one has
+        // been drawn (pushFrame). With a fixed rate, Chromium takes frames from
+        // a canvas that is not in the page only now and then — a 3 s test
+        // recording came out with 3 frames.
+        const stream = this.canvas.captureStream(0);
+        this._track = stream.getVideoTracks()[0];
+        this._lastFrame = -Infinity;
+        if (o.audio) for (const t of o.audio.getAudioTracks()) stream.addTrack(t);
+        this.stream = stream;
+        this.hasAudio = !!(o.audio && o.audio.getAudioTracks().length);
+        this.rec = new MediaRecorder(stream, {
+            mimeType: o.mime,
+            videoBitsPerSecond: Math.round(o.mbps * 1e6),
+            audioBitsPerSecond: 192000,
+        });
+        this.rec.ondataavailable = e => {
+            if (e.data && e.data.size) { this.chunks.push(e.data); this.bytes += e.data.size; }
+        };
+        this._done = new Promise((resolve, reject) => {
+            this.rec.onstop = () => resolve(new Blob(this.chunks, { type: this.mime.split(";")[0] }));
+            this.rec.onerror = e => reject(e.error || new Error("Recording failed"));
+        });
+    }
+
+    start() {
+        // Chunks every second: a crash loses at most the last second, and
+        // memory is not one ever-growing buffer.
+        this.rec.start(1000);
+        this.state = "recording";
+        this.startedAt = performance.now();
+    }
+
+    pause() {
+        if (this.state !== "recording") return;
+        try { this.rec.pause(); } catch { /* already stopping */ }
+        this.state = "paused";
+        this._pausedAt = performance.now();
+    }
+
+    resume() {
+        if (this.state !== "paused") return;
+        try { this.rec.resume(); } catch { /* already stopping */ }
+        this.pausedMs += performance.now() - this._pausedAt;
+        this.state = "recording";
+    }
+
+    /**
+     * Hand the frame just drawn to the encoder, at most `fps` times a second.
+     * Returns false when skipped (too soon), so the caller can skip drawing too.
+     */
+    due(now = performance.now()) {
+        return this.state === "recording" && now - this._lastFrame >= 1000 / this.fps - 4;
+    }
+
+    pushFrame(now = performance.now()) {
+        this._lastFrame = Math.max(this._lastFrame + 1000 / this.fps, now - 1000 / this.fps);
+        if (this._lastFrame > now) this._lastFrame = now;
+        try { this._track?.requestFrame?.(); } catch { /* track ended */ }
+        this.frames = (this.frames || 0) + 1;
+    }
+
+    /** Seconds of video so far (pauses excluded). */
+    get seconds() {
+        if (!this.startedAt) return 0;
+        const now = this.state === "paused" ? this._pausedAt : performance.now();
+        return Math.max(0, (now - this.startedAt - this.pausedMs) / 1000);
+    }
+
+    /** Finish the file. Resolves with the Blob. */
+    stop() {
+        if (this.state === "stopping" || this.state === "done") return this._done;
+        this.state = "stopping";
+        try { if (this.rec.state !== "inactive") this.rec.stop(); } catch { /* inactive */ }
+        for (const t of this.stream.getVideoTracks()) t.stop();
+        return this._done.finally(() => { this.state = "done"; });
+    }
+
+    /** Throw it away. */
+    cancel() {
+        this.rec.ondataavailable = null;
+        try { if (this.rec.state !== "inactive") this.rec.stop(); } catch { /* inactive */ }
+        for (const t of this.stream.getVideoTracks()) t.stop();
+        this.chunks = [];
+        this.state = "done";
+    }
+}
+
+/** Ask the browser to save a Blob under a name. Returns the object URL (keep it for "download again"). */
+export function downloadBlob(blob, name, url = null) {
+    const href = url || URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = href;
+    a.download = name;
+    a.style.display = "none";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    return href;
+}

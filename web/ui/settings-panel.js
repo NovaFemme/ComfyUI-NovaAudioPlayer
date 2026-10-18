@@ -591,6 +591,9 @@ function ensureStylesheet() {
 }
 .nova-seq__rectext { overflow-wrap: anywhere; font-weight: 500; }
 
+.nova-video__rec { width: 100%; }
+.nova-video__last { align-items: center; }
+.nova-video__last .nova-seq__dim { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nova-bg__effects { display: grid; gap: calc(13 * var(--np-u)); transition: opacity .15s; }
 .nova-bg__effects.nova-bg__off { opacity: .5; }
 .nova-bg__imagerow { row-gap: calc(6 * var(--np-u)); }
@@ -1404,6 +1407,121 @@ export function createSettingsPanel(ctl) {
         load();
     }
 
+    /**
+     * "Save as video" — record the active view with the song into a video
+     * file, in real time. See core/video-export.js.
+     */
+    function videoSection(id, renderer) {
+        const g = section("video", "Save as video");
+        const fmtT = sec => { const t = Math.floor(sec); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
+        const mb = b => `${(b / 1048576).toFixed(1)} MB`;
+
+        const selectRow = (label, key, options, title) => {
+            const row = el("div", "nova-row");
+            const lab = el("label", null, label);
+            const sel = el("select");
+            sel.title = title;
+            for (const [value, text] of options) {
+                const o = el("option", null, text);
+                o.value = String(value);
+                sel.appendChild(o);
+            }
+            sel.onchange = () => {
+                const raw = sel.value;
+                ctl.videoSetOptions({ [key]: /^\d+(\.\d+)?$/.test(raw) ? Number(raw) : raw });
+                sync();
+            };
+            row.append(lab, sel);
+            syncers.push(() => {
+                if (document.activeElement !== sel) sel.value = String(ctl.videoOptions()[key]);
+                sel.disabled = !!ctl.videoState().recording;
+            });
+            return { row, sel };
+        };
+
+        const sizes = Object.entries(ctl.videoSizes()).map(([k, v]) => [k, v.label]);
+        const size = selectRow("Size", "size", sizes,
+            "Pixel size of the file — 720p 1280×720, 1080p 1920×1080, 1440p 2560×1440, Square 1080×1080, Vertical 1080×1920 (phones), Node ×2 = twice the view's size in the node");
+        const fps = selectRow("FPS", "fps", [[24, "24 fps"], [30, "30 fps"], [60, "60 fps"]], "Frames per second");
+        const quality = selectRow("Quality", "mbps", [[6, "Good"], [12, "High"], [24, "Very high"], [40, "Max"]],
+                                  "Video bit rate — Good 6, High 12, Very high 24, Max 40 Mbit/s. Higher is sharper and makes a bigger file");
+        const fmt = ctl.videoState().formats;
+        const format = selectRow("Format", "format", [
+            ["auto", "Auto"],
+            ["mp4", fmt.mp4 ? "MP4" : "MP4 (n/a)"],
+            ["webm", fmt.webm ? "WebM" : "WebM (n/a)"],
+        ], `MP4 plays everywhere; WebM is what Firefox can record. Auto = ${fmt.mp4 ? "MP4" : "WebM"} in this browser`);
+        for (const o of format.sel.options) o.disabled = (o.value === "mp4" && !fmt.mp4) || (o.value === "webm" && !fmt.webm);
+
+        const startRow = el("div", "nova-row");
+        const startLab = el("label", null, "Start from the beginning");
+        const startBox = el("input");
+        startBox.type = "checkbox";
+        startBox.onchange = () => ctl.videoSetOptions({ fromStart: startBox.checked });
+        startRow.append(startLab, startBox);
+        syncers.push(() => {
+            startBox.checked = ctl.videoOptions().fromStart;
+            startBox.disabled = !!ctl.videoState().recording;
+        });
+
+        const recBtn = el("button", "nova-btn nova-btn--primary nova-video__rec", "● Record video");
+        recBtn.title = "Play the song and record this view with it. Saves when the song ends.";
+        const recRow = el("div", "nova-seq__recording");
+        const recText = el("div", "nova-seq__rectext", "");
+        const btns = el("div", "nova-seq__row");
+        const stopBtn = el("button", "nova-btn nova-btn--primary", "■ Stop & save");
+        const cancelBtn = el("button", "nova-btn", "Discard");
+        btns.append(stopBtn, cancelBtn);
+        recRow.append(recText, btns);
+        const lastRow = el("div", "nova-seq__row nova-video__last");
+        const lastText = el("div", "nova-seq__dim", "");
+        const againBtn = el("button", "nova-btn nova-btn--icon", "⬇");
+        againBtn.title = "Download the last video again";
+        againBtn.setAttribute("aria-label", "Download the last video again");
+        lastRow.append(lastText, againBtn);
+        const hint = el("div", "nova-seq__dim nova-video__hint",
+            "Records in real time with the song's audio. Keep this tab visible while it records.");
+        const unsupported = el("div", "nova-seq__dim", "This browser cannot record video.");
+        unsupported.hidden = fmt.available;
+
+        g.append(size.row, fps.row, quality.row, format.row, startRow, recBtn, recRow, lastRow, hint, unsupported);
+
+        recBtn.onclick = async () => {
+            recBtn.disabled = true;
+            const res = await ctl.videoStart();
+            recBtn.disabled = false;
+            say(res.message, res.ok ? "ok" : "error");
+            sync();
+        };
+        stopBtn.onclick = async () => {
+            stopBtn.disabled = true;
+            const res = await ctl.videoStop();
+            stopBtn.disabled = false;
+            say(res.message, res.ok ? "ok" : "error");
+            sync();
+        };
+        cancelBtn.onclick = () => { ctl.videoCancel(); say("Recording discarded", ""); sync(); };
+        againBtn.onclick = () => ctl.videoDownloadAgain();
+
+        syncers.push(() => {
+            const st = ctl.videoState();
+            const r = st.recording;
+            recBtn.hidden = !!r;
+            recBtn.disabled = !st.formats.available || st.starting;
+            recRow.hidden = !r;
+            if (r) {
+                recText.textContent = `${r.paused ? "❚❚ Paused with the song" : "● REC"}  ${fmtT(r.seconds)} · ${r.width}×${r.height} ${r.fps} fps ${r.format.toUpperCase()} · ${mb(r.bytes)}`
+                    + (r.audio ? "" : " · no sound")
+                    // A computer that cannot draw this view this big this often
+                    // makes a choppy file; say so while there is time to fix it.
+                    + (r.seconds > 3 && r.frames / r.seconds < r.fps * 0.8
+                        ? ` · only ${Math.round(r.frames / r.seconds)} fps drawn — try a smaller size or 30 fps` : "");
+            }
+            lastRow.hidden = !st.last || !!r;
+            if (st.last) lastText.textContent = `Last: ${st.last.name} (${mb(st.last.bytes)})`;
+        });
+    }
+
     function build() {
         const id = ctl.activeRenderer();
         const renderer = getRenderer(id);
@@ -1426,6 +1544,8 @@ export function createSettingsPanel(ctl) {
         if (ctl.bgSupported && ctl.bgSupported(id)) backgroundSection(id, renderer, schema);
 
         if (ctl.seqSupported && ctl.seqSupported(id)) sequencesSection(id, renderer);
+
+        if (ctl.videoState) videoSection(id, renderer);
 
         const own = (renderer.roles || []).filter(r => !CHROME_ROLES.includes(r));
         if (own.length) {

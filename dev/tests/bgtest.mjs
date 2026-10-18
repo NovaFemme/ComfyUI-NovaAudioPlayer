@@ -126,6 +126,21 @@ const R = await p.evaluate(async (IMG) => {
     run(quiet, 60); const f0 = edge(); run(loud, 20);
     out.pulseOff = { quiet: f0, loud: edge() };
 
+    // -- shake vibrate: same bass, faster and jumpier offsets -------------------
+    const shakeRun = (buzz) => {
+      gfx.params = { ...gfx.params, bgPulse: 0, bgShake: 20, bgShakeBuzz: buzz }; gfx.store = {};
+      const xs = [];
+      for (let i = 0; i < 240; i++) {
+        gfx.now += 16; bd.drawBackdrop(gfx, rect, (i % 30) < 8 ? loud : quiet);
+        if (i > 60) xs.push(gfx.store.bdShakeX);
+      }
+      let d = 0, a = 0;
+      for (let i = 1; i < xs.length; i++) { d += Math.abs(xs[i] - xs[i - 1]); a += Math.abs(xs[i]); }
+      return { step: +(d / (xs.length - 1)).toFixed(3), size: +(a / xs.length).toFixed(3) };
+    };
+    out.shake0 = shakeRun(0); out.shake1 = shakeRun(1);
+    gfx.params.bgShake = 0;
+
     // -- bad and missing names -----------------------------------------------
     ctl.setParam("halo", "bgImage", "../../etc/passwd.png"); await sleep(500); await frame();
     out.badState = ctl.bgImageState("../../etc/passwd.png");
@@ -171,6 +186,8 @@ ck("darken darkens", Math.max(...R.cornerDim) < Math.max(...R.cornerOn) * 0.5, `
 ck("bass zooms the picture in", R.pulse.loud > R.pulse.quiet, JSON.stringify(R.pulse));
 ck("…and it settles back when the bass stops", Math.abs(R.pulse.after - R.pulse.quiet) <= 2, JSON.stringify(R.pulse));
 ck("no zoom with pulse at 0", R.pulseOff.loud === R.pulseOff.quiet, JSON.stringify(R.pulseOff));
+ck("bass shake moves the picture", R.shake0.size > 0.3, JSON.stringify(R.shake0));
+ck("Shake vibrate makes it buzz: much bigger frame-to-frame jumps", R.shake1.step > R.shake0.step * 3, `${JSON.stringify(R.shake0)} → ${JSON.stringify(R.shake1)}`);
 ck("a name that leaves the folder fails to load", R.badState === "error", R.badState);
 ck("…says so in the drawer", R.badNoteShown);
 ck("…and Halo still draws its own background", near(R.badFallsBack, R.cornerOff), `${R.badFallsBack} vs ${R.cornerOff}`);

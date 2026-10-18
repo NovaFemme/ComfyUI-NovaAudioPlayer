@@ -528,7 +528,11 @@ logged; the renderer still draws.
 **Source** (`bgSource`): one image (`bgImage`) or an image sequence
 (`bgFolder`, `bgFps`, `bgLoop`, below). **Effects** (`bg*` params): fit (cover / contain / stretch), darken, blur,
 saturation, vignette, bass zoom pulse with its own sensitivity, beat flash,
-bass shake, slow drift (pan + breathe), slow rotate, colour cycle (hue-rotate).
+bass shake with **Shake vibrate** (`bgShakeBuzz` 0–1: blends the smooth
+wobble into a frame-by-frame back-and-forth jitter of random size, driven by
+the un-smoothed bass level `store.bdRel` instead of the envelope; offsets are
+left in `store.bdShakeX/Y`), slow drift (pan + breathe), slow rotate, colour
+cycle (hue-rotate).
 Blur and saturation are baked into an offscreen copy keyed on
 image | size | fit | blur | saturation | dpr, so a static setting costs one
 `drawImage` per frame; only colour cycle uses a live canvas filter. Motion is
@@ -574,6 +578,54 @@ file name with an image extension, not hidden, whose realpath is directly in
 the folder (symlinks out are refused).
 
 ---
+
+## Video export
+
+`web/core/video-export.js` + `host.videoStart/videoStop/videoCancel/videoState`
++ the drawer's `videoSection()` (shared by every view, like Display). Options
+live in the node state as `state.video` (`size`, `fps`, `mbps`, `format`,
+`fromStart`; `normaliseVideo` clamps them) and are saved with the workflow.
+
+**Recording.** Start seeks to 0 (if `fromStart`), awaits `engine.play()`, then
+`engine.captureAudio()` connects the graph's `MediaElementSource` to a
+`MediaStreamDestination` — before the gain node, so volume and mute do not
+reach the file. A `VideoRecording` owns an offscreen canvas at the file size,
+`canvas.captureStream(0)` plus that audio track, and a `MediaRecorder`
+(1 s timeslice, chunks in memory). If no audio graph can be built the video is
+recorded silent and the drawer says so.
+
+**Frames.** Each `_draw()` calls `_videoFrame(sig, L)`: when `rec.due()` (once
+per 1/fps), it draws the active renderer again — backdrop first, as on the
+node — into the offscreen canvas, then `pushFrame()` calls the track's
+`requestFrame()`. (With a fixed `captureStream(fps)`, Chromium took frames from
+a canvas outside the document only about once a second.) The drawing uses its
+own renderer store, so the node's smoothing and phases are untouched, and gets
+`renderer.resize()` whenever its params change (compared as JSON per frame).
+It is laid out at the node's proportions and scaled: logical height = the
+node's visualisation height clamped to 240–1080, `ctx.setTransform(k)` with
+`k = fileH / logical`, `gfx.dpr = k`. So text and line widths keep their
+relation to the picture, only sharper. The surface colour fills the frame
+first. Only the visualisation is drawn: no chrome, bench strip or drawer.
+
+**Ending.** The recording stops and saves when the media element reports
+`ended`, or — with loop on — when `currentTime` jumps back by more than 0.5 s
+after passing 1 s (one pass). Pausing the song pauses the MediaRecorder; a seek
+just continues. Stop & save, Discard, closing the node (saves), and new audio
+arriving (saves) also end it. Save = `Blob` → object URL → a hidden
+`<a download>` click; the URL is kept for "download again" and revoked on the
+next save. File name: `<song>_<view>_<yyyymmdd-hhmmss>.<ext>`.
+
+**Format.** `pickMime()` prefers H.264/AAC MP4 (`avc1…,mp4a…`), then WebM
+(VP9/VP8 + Opus). A bare `video/mp4` is used only when MP4 is asked for by
+name: plain Chromium accepts it and writes VP9 inside MP4, which many players
+refuse. While recording, the drawer shows size, fps, format, bytes, and a
+warning when fewer than 80 % of the frames could be drawn (too slow a machine
+for that size).
+
+**Limits.** Real time only. A hidden tab stops `requestAnimationFrame`, so the
+video freezes while the audio continues — the drawer asks to keep the tab
+visible. Memory holds the whole file until it is saved (about 90 MB per
+minute at 12 Mbit/s).
 
 ## Where settings are stored
 

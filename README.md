@@ -365,10 +365,22 @@ the last frame when they run out.
 
 The picture has its own effects, separate from the view in front of it:
 **Bass zoom pulse** (the picture punches in on the kick), **Blur**, **Darken**,
-**Saturation**, **Vignette**, **Beat flash**, **Bass shake**, **Slow drift**,
+**Saturation**, **Vignette**, **Beat flash**, **Bass shake** (with **Shake
+vibrate** to turn the wobble into a buzz), **Slow drift**,
 **Slow rotate** and **Colour cycle**, with fill, fit-whole or stretch. All of
 them are ordinary settings, so they are saved with the node and can be part of
 a recorded sequence.
+
+### Save as video
+
+Open the drawer's **Save as video** section, pick a size (720p, 1080p, 1440p,
+square or vertical for phones), frame rate and quality, and press
+**● Record video**. The song plays from the start and the view is recorded
+with the song's audio; when the song ends the video file downloads by itself.
+Only the visualisation is in the file — no buttons or meters — at full
+resolution however small the node is. It records in real time, so a 3-minute
+song takes 3 minutes; pausing the song pauses the recording. MP4 (H.264) in
+Chrome, Edge and the ComfyUI desktop app; WebM in Firefox.
 
 ---
 

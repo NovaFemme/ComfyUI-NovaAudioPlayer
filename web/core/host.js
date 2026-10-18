@@ -39,6 +39,10 @@ import {
     SequencePlayer, SequenceRecorder, cleanName, deleteSequence, listSequences,
     loadSequence, saveSequence,
 } from "./sequences.js";
+import {
+    VideoRecording, normaliseVideo, pickMime, extFor, videoSize, videoScale,
+    videoFileName, videoFormats, downloadBlob, VIDEO_SIZES,
+} from "./video-export.js";
 import * as chrome from "../ui/chrome.js";
 import { drawBenchButton, drawBenchPanel } from "../ui/bench-panel.js";
 import { createSettingsPanel } from "../ui/settings-panel.js";
@@ -379,6 +383,156 @@ export class PlayerHost {
         };
     }
 
+    // -- video export (core/video-export.js) -------------------------------
+
+    videoOptions() { return normaliseVideo(this.state.video); }
+
+    videoSetOptions(patch) {
+        this.state.video = normaliseVideo({ ...this.videoOptions(), ...patch });
+        this._save();
+    }
+
+    /** Start recording the active view with the song. */
+    async videoStart() {
+        if (this._video) return { ok: false, message: "Already recording" };
+        const fmt = videoFormats();
+        if (!fmt.available) return { ok: false, message: "This browser cannot record video" };
+        const opts = this.videoOptions();
+        const mime = pickMime(opts.format);
+        if (!mime) return { ok: false, message: `This browser cannot record ${opts.format.toUpperCase()} video` };
+
+        const L = this._layout();
+        const { w, h } = videoSize(opts.size, L.totalW, L.wfH);
+        this._videoStarting = true;
+        try {
+            if (opts.fromStart) this.engine.seekTo(0);
+            // Playing first: an idle node only builds its audio graph once the
+            // intro starts, and a suspended context gives a silent track.
+            if (!this.engine.playing) await this.engine.play();
+            const audio = this.engine.captureAudio();
+            const rec = new VideoRecording({ width: w, height: h, fps: opts.fps, mbps: opts.mbps,
+                                             mime, audio: audio ? audio.stream : null });
+            this._video = { rec, audio, view: this.state.viewMode, opts, lastT: this.engine.currentTime,
+                            store: new Map(), sig: "" };
+            rec.start();
+            if (!this.engine.playing) rec.pause();
+        } catch (e) {
+            this._video = null;
+            return { ok: false, message: `Could not start: ${e.message || e}` };
+        } finally {
+            this._videoStarting = false;
+        }
+        this.markDirty();
+        this._syncPanelSoon();
+        const what = `${w}×${h} · ${opts.fps} fps · ${extFor(mime).toUpperCase()}`;
+        return { ok: true, message: this._video.rec.hasAudio
+            ? `Recording ${what} — it saves when the song ends`
+            : `Recording ${what} WITHOUT sound (no audio could be captured)` };
+    }
+
+    /** Finish the file and hand it to the browser to save. */
+    async videoStop(reason = "") {
+        const v = this._video;
+        if (!v) return { ok: false, message: "Not recording" };
+        this._video = null;
+        this.markDirty();
+        let blob;
+        try { blob = await v.rec.stop(); }
+        catch (e) { v.audio?.release(); return { ok: false, message: `Recording failed: ${e.message || e}` }; }
+        v.audio?.release();
+        if (!blob || !blob.size) return { ok: false, message: "Nothing was recorded" };
+        const name = videoFileName(this.data && this.data.filename, v.view, extFor(v.rec.mime));
+        if (this._videoLast?.url) URL.revokeObjectURL(this._videoLast.url);
+        const url = downloadBlob(blob, name);
+        this._videoLast = { url, name, bytes: blob.size, seconds: v.rec.seconds };
+        this._syncPanelSoon();
+        const mb = (blob.size / 1048576).toFixed(1);
+        return { ok: true, message: `${reason ? reason + " — " : ""}saved "${name}" (${mb} MB)`, name };
+    }
+
+    videoCancel() {
+        const v = this._video;
+        if (!v) return;
+        this._video = null;
+        v.rec.cancel();
+        v.audio?.release();
+        this.markDirty();
+        this._syncPanelSoon();
+    }
+
+    videoDownloadAgain() {
+        const l = this._videoLast;
+        if (l) downloadBlob(null, l.name, l.url);
+    }
+
+    videoState() {
+        const v = this._video;
+        return {
+            formats: videoFormats(),
+            recording: v ? { seconds: v.rec.seconds, paused: v.rec.state === "paused", width: v.rec.width,
+                             height: v.rec.height, fps: v.rec.fps, bytes: v.rec.bytes, view: v.view,
+                             audio: v.rec.hasAudio, format: extFor(v.rec.mime), frames: v.rec.frames || 0 } : null,
+            last: this._videoLast ? { name: this._videoLast.name, bytes: this._videoLast.bytes } : null,
+            starting: !!this._videoStarting,
+        };
+    }
+
+    /** Per frame while recording: follow the song, and draw the frame. */
+    _videoFrame(sig, L) {
+        const v = this._video;
+        if (!v) return;
+        const t = this.engine.currentTime;
+        // The song ended, or a looping song wrapped round to the start.
+        if (this.engine.el.ended || (this.state.looping && t + 0.5 < v.lastT && v.lastT > 1)) {
+            this.videoStop("Song finished").then(res => this.panel.notify?.(res.message, res.ok ? "ok" : "error"));
+            return;
+        }
+        v.lastT = t;
+        if (this.engine.playing) v.rec.resume(); else v.rec.pause();
+        if (v.rec.state !== "recording") return;
+        // Draw (and encode) at the file's frame rate, not the screen's.
+        const nowMs = performance.now();
+        if (!v.rec.due(nowMs)) return;
+
+        const id = v.view;
+        const renderer = getRenderer(id);
+        const ctx = v.rec.ctx;
+        const k = videoScale(v.rec.height, L.wfH);
+        const rect = { x: 0, y: 0, w: v.rec.width / k, h: v.rec.height / k };
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = "source-over";
+        ctx.filter = "none";
+        ctx.fillStyle = this.palette.get("surface");
+        ctx.fillRect(0, 0, v.rec.width, v.rec.height);
+        ctx.setTransform(k, 0, 0, k, 0, 0);
+        if (!v.store.has(id)) v.store.set(id, {});
+        const gfx = makeGfx({
+            ctx, palette: this.palette, params: this.paramsFor(id),
+            paramsFor: rid => this.paramsFor(rid),
+            store: v.store.get(id), peaks: this.peaks, stereo: this.stereo,
+            layout: L, phase: this._phase, dpr: k,
+            now: this._frameNow || performance.now(),
+            bench: (this.data && this.data.bench) || null,
+        });
+        // Its own store, so the node's smoothing and phases are untouched; tell
+        // the renderer when settings change, as the drawer does for the node.
+        const sigKey = JSON.stringify(gfx.params);
+        if (sigKey !== v.sig) {
+            v.sig = sigKey;
+            if (renderer.resize) { try { renderer.resize(gfx); } catch { /* next frame */ } }
+        }
+        ctx.save();
+        gfx.backdrop = false;
+        if (renderer.backdrop === true) {
+            try { gfx.backdrop = drawBackdrop(gfx, rect, sig, this._bgLoaded); } catch { /* logged by the node */ }
+        }
+        try { renderer.frame(gfx, rect, sig); }
+        catch (e) { if (!v.warned) { v.warned = true; console.warn("[NovaPlayer] video frame failed:", e); } }
+        ctx.restore();
+        v.rec.pushFrame(nowMs);
+    }
+
     /** Settings changed from outside the drawer (playback): let buffers catch up. */
     _paramsChanged(id) {
         const r = getRenderer(id);
@@ -407,7 +561,7 @@ export class PlayerHost {
         }
         // The drawer's sequence status (timer, progress) ticks a few times a
         // second while something is running, not every frame.
-        if ((p || this._recorder) && this.state.panelOpen && now - (this._seqUiAt || 0) > 250) {
+        if ((p || this._recorder || this._video) && this.state.panelOpen && now - (this._seqUiAt || 0) > 250) {
             this._seqUiAt = now;
             this._syncPanelSoon();
         }
@@ -416,6 +570,22 @@ export class PlayerHost {
     _storeFor(id) {
         if (!this._stores.has(id)) this._stores.set(id, {});
         return this._stores.get(id);
+    }
+
+    /** "● REC 1:23" in the badge row while a video is being recorded. */
+    _drawRecBadge(ctx, L) {
+        const v = this._video;
+        const s = Math.floor(v.rec.seconds);
+        const text = `${v.rec.state === "paused" ? "❚❚" : "●"} REC ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+        ctx.save();
+        ctx.font = "bold 10px sans-serif";
+        ctx.textAlign = "right";
+        ctx.textBaseline = "alphabetic";
+        // Blink while recording, steady while paused.
+        const on = v.rec.state === "paused" || Math.floor(performance.now() / 600) % 2 === 0;
+        ctx.fillStyle = on ? "#ff3b4e" : "rgba(255,59,78,0.45)";
+        ctx.fillText(text, L.w - 12, 20);
+        ctx.restore();
     }
 
     _gfxFor(id, layout = null) {
@@ -551,6 +721,11 @@ export class PlayerHost {
                 // One bad renderer must not take the transport controls with
                 // it — fall through and keep drawing the chrome below.
             }
+        }
+
+        if (this._video) {
+            try { this._videoFrame(sig, L); } catch (e) { console.warn("[NovaPlayer] video export:", e); }
+            if (this._video) this._drawRecBadge(ctx, L);
         }
 
         if (sig.clip) chrome.drawClipLed(ctx, L, palette);
@@ -1022,6 +1197,15 @@ export class PlayerHost {
             bgFolderState: (name) => folderState(name),
             bgLoadFolder: (name) => { getFrameList(name, this._bgLoaded || (() => this._syncPanelSoon())); },
             bgFrameIndex: () => this._storeFor(this.state.viewMode)?.bdSeqIndex ?? -1,
+            // Video export — see core/video-export.js.
+            videoSizes: () => VIDEO_SIZES,
+            videoOptions: () => self.videoOptions(),
+            videoSetOptions: (patch) => self.videoSetOptions(patch),
+            videoState: () => self.videoState(),
+            videoStart: () => self.videoStart(),
+            videoStop: () => self.videoStop(),
+            videoCancel: () => self.videoCancel(),
+            videoDownloadAgain: () => self.videoDownloadAgain(),
             seqList: (id) => listSequences(id),
             seqState: () => self.seqState(),
             seqStartRecording: (name) => self.seqStartRecording(name),
@@ -1270,6 +1454,8 @@ export class PlayerHost {
 
     /** New audio from a re-run: swap the file without rebuilding anything. */
     setData(data) {
+        // The engine may be replaced below; finish a video on the old song first.
+        if (this._video) this.videoStop("New audio").then(res => this.panel.notify?.(res.message, res.ok ? "ok" : "error"));
         const sameFile = data.filename === this.data.filename;
         this.data = data;
         this.peaks = data.peaks || this.peaks;
@@ -1356,6 +1542,8 @@ export class PlayerHost {
         if (this._destroyed) return;
         this._destroyed = true;
         this._player = null;
+        // A video in progress is finished and saved, not thrown away.
+        if (this._video) { this.videoStop("Node closed").catch(() => {}); }
         // A recording in progress is kept rather than lost with the node.
         if (this._recorder) { this.seqStopRecording().catch(() => {}); }
 
