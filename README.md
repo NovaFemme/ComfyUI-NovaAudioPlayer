@@ -112,7 +112,7 @@ the rest are being filled in.
 
 | Node | What it does |
 |---|---|
-| **Nova Player 🔊** | The player: thirteen live visualisers, a whole-file measurement panel, a theme system, and a `panel_info` output for logging every take. |
+| **Nova Player 🔊** | The player: fourteen live visualisers, a whole-file measurement panel, a theme system, and a `panel_info` output for logging every take. |
 | **Nova Track Inspector 🔬** | Analyses the whole track over time and tells you where to listen, against a baseline. |
 | **Nova Final Master Validator ✅** | Answers one question: did the file you saved still reproduce the master you approved? |
 
@@ -196,7 +196,7 @@ Drop **Nova Player 🔊** into a workflow and connect any `AUDIO` output.
 **New to it? Read the [Nova Player User Guide](docs/NOVA_PLAYER_USER_GUIDE.md)**:
 step by step, with pictures, and a section for when you get stuck.
 
-### Thirteen views, one button
+### Fourteen views, one button
 
 Cycle them with the pill in the transport row. Every view is a separate module
 and every one is themeable.
@@ -216,6 +216,7 @@ and every one is themeable.
 | **RTA Analyzer** | 1/3-octave real-time analyser | ![](docs/images/nodes/NovaPlayerNode-rta.png) |
 | **APG Meter** | Artifact metrics for tuning generation settings | ![](docs/images/nodes/NovaPlayerNode-apg.png) |
 | **Halo** | Decorative burst ring with drifting bubbles — display only, not a measurement | ![](docs/images/nodes/NovaPlayerNode-halo.png) |
+| **Ribbon** | Decorative 3D dotted wave that twists with the music — display only | ![](docs/images/nodes/NovaPlayerNode-ribbon.png) |
 
 ### Loudness, measured properly
 
@@ -319,7 +320,7 @@ change them.
 
 ### Sequences: record a show, then sit back
 
-Some views are made to be watched rather than read. **Halo** is the first. These
+Some views are made to be watched rather than read: **Halo** and **Ribbon**. These
 views have a **Sequences** section in the drawer that works like recording a
 macro:
 

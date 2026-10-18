@@ -32,6 +32,7 @@ import fft_analyzer from "./fft_analyzer.js";
 import rta_analyzer from "./rta_analyzer.js";
 import projected_guidance from "./projected_guidance.js";
 import halo from "./halo.js";
+import ribbon from "./ribbon.js";
 
 import { BACKDROP_PARAMS } from "../core/backdrop.js";
 
@@ -49,7 +50,8 @@ export const RENDERERS = [
     fft_analyzer,
     rta_analyzer,
     projected_guidance,
-    halo
+    halo,
+    ribbon
 ];
 
 export const RENDERER_IDS = RENDERERS.map(r => r.id);

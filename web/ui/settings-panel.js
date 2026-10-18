@@ -133,6 +133,10 @@ const ROLE_LABELS = {
     "halo.bubble.b": "Bubble 2",
     "halo.bubble.c": "Bubble 3",
     "halo.bubble.d": "Bubble 4",
+    "ribbon.bg": "Background",
+    "ribbon.left": "Wave, left end",
+    "ribbon.mid": "Wave, middle",
+    "ribbon.right": "Wave, right end",
 };
 
 function roleLabel(role) {

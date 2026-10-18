@@ -23,6 +23,7 @@ The end-user guide is separate: `docs/NOVA_PLAYER_USER_GUIDE.md`.
 | **Halo settings** | 24 settings: reaction, spikes, ring shape and tilt, motion (Spin / Rotate (3D) / Spin + rotate / Off, separate speeds), 3D depth, pulse, bubbles. Colour pickers for spikes, tips, ring and bubbles |
 | **Recorded sequences** | Record yourself changing a decorative view's settings, replay it once, N times or looped. A standard feature any renderer opts into with one line |
 | **Background images** | A picture from a folder behind a decorative view, off by default, with its own music-driven effects: bass zoom pulse, blur, darken, saturation, vignette, beat flash, bass shake, drift, rotate, colour cycle. A standard feature any renderer opts into with `backdrop: true` (added 18 Oct) |
+| **Ribbon view** | A 14th view, decorative: a 3D dotted wave that fans into a twisting ribbon, coloured purple → pink → pale yellow. Sequences, background image and video export like Halo (added 18 Oct) |
 | **Save as video** | Record the active view with the song into an MP4/WebM file (720p–1440p, square, vertical; 24/30/60 fps), saved automatically when the song ends. Every view (added 18 Oct) |
 | **Shake vibrate** | Background setting that turns the bass shake into a buzzing vibration (added 18 Oct) |
 | **Decorative renderer template** | `web/renderers/_template_decorative.js` |
@@ -167,6 +168,7 @@ Base: `1d7a4c1`. Apply in this order (each was delivered as a `git am` patch).
 | 11 | Sequences: clock follows the song; drawer keeps its dragged width | host, panel |
 | 12 | Settings drawer: modern controls, visible scrollbar, Display section | panel |
 
+| 17 | Add Ribbon: a decorative 3D dotted-wave view | `renderers/ribbon.js` (new), registry, defaults, panel labels, docs counts |
 | 16 | Shake vibrate; Save as video | `core/video-export.js` (new), host, engine, state, panel, backdrop |
 | 15 | Background image sequences: numbered frames played with the song, loop | backgrounds.py, routes, `core/backdrop.js`, host, panel |
 | 14 | Background images behind decorative views | new Python module, routes, `core/backdrop.js`, host, registry, panel, Halo |
@@ -214,7 +216,7 @@ help section (this file's commit).
    touch them. The package-root fallback folder `/sequences/` is in `.gitignore`.
    The same goes for background images (`user/nova_player/backgrounds/`,
    fallback `/backgrounds/`, also in `.gitignore`).
-4. **Visualiser count is thirteen.** `dev/tests/doccheck.mjs` enforces it
+4. **Visualiser count is fourteen** since commit 17 (Ribbon). `dev/tests/doccheck.mjs` enforces it
    against `registry.js` across README, `__init__.py`, `pyproject.toml`,
    `web/docs/NovaPlayerNode/en.md` and `HANDOVER.md`. It passes.
 5. **`doccheck.mjs` was already failing before this work.** Its README-table
@@ -262,6 +264,7 @@ The dev server writes sequences to a temp folder, never a real user folder.
 | `dev/tests/test_backgrounds.py` | 50 passed |
 | `dev/tests/bgtest.mjs` | 25 passed |
 | `dev/tests/bgseqtest.mjs` | 25 passed |
+| `dev/tests/ribbontest.mjs` | 23 passed |
 | `dev/tests/videotest.mjs` | 25 passed (needs `ffprobe` for the file checks) |
 | `dev/tests/bgtest.mjs` (after commit 16) | 27 passed |
 | `dev/tests/seqtest.mjs` | 30 passed |
@@ -338,6 +341,8 @@ drawer.
 - [ ] Put a folder of numbered frames in `backgrounds/`, Source → Sequence,
       pick it; it plays with the song, pauses with it, loops (and holds when
       Loop is off)
+- [ ] Switch to RIBBON: the wave moves with the music; try Twist, Tilt,
+      Sweep, Layout; Background and Sequences sections are there
 - [ ] Save as video on Halo with a background at 1080p: the file downloads when
       the song ends, opens in a normal player, has sound, and is smooth
 - [ ] In real Chrome the Format "Auto" gives MP4 (H.264); check the file plays

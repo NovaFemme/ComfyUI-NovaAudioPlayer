@@ -55,7 +55,7 @@ under **▶️ Nova Audio → Nova Player 🔊**.
 3. **Run the workflow.** The player loads the result and shows its waveform.
 4. **Press play.** That's the round button in the middle of the bottom row.
 5. **Change the view.** Click the coloured pill (it says `WAVEFORM`) to step
-   through the thirteen views.
+   through the fourteen views.
 6. **Make it bigger.** Drag the node's corner. The player fills the node.
 
 Nothing plays until you press play.
@@ -109,6 +109,7 @@ you're on.
 | **RTA Analyzer** | The spectrum in third-octave bars | ![](images/nodes/NovaPlayerNode-rta.png) |
 | **APG Meter** | Artifact measurements for tuning AI generation | ![](images/nodes/NovaPlayerNode-apg.png) |
 | **Halo** | A glowing ring that moves with the music. Purely for looks | ![](images/guide/halo.png) |
+| **Ribbon** | A 3D wave of glowing dots that twists with the music. Purely for looks | ![](images/nodes/NovaPlayerNode-ribbon.png) |
 
 Twelve of these are measurement views. **Halo** is different: it's made to be
 watched, and it's the one with [sequences](#8-sequences-record-a-show-then-sit-back).
@@ -262,6 +263,42 @@ Open the drawer (the gear) to shape it. The settings, in the order they appear:
 bubble colours and the spikes: quiet, mid and loud spikes each have a colour,
 plus the tip colour that **Gradient** blends toward.
 
+### Ribbon: a 3D wave of dots
+
+**Ribbon** is the second view made for watching: a wave of glowing dots that
+swings out of a centre line and back, fanning into a twisting 3D ribbon. Bass
+moves the left end, highs the right (or bass in the middle), and the colours
+run from purple to pink to pale yellow. Like Halo it has a **Background**
+section and **Sequences**, and it can be saved as a video.
+
+![Ribbon](images/guide/ribbon.png)
+
+Open **Ribbon · Settings**:
+
+| Setting | What it does |
+|---|---|
+| **Intensity**, **Noise floor**, **High boost**, **Even out**, **Release** | How strongly and how quickly the wave reacts, the same as on Halo |
+| **Layout** | **Bass → highs** (bass on the left, highs on the right), or **Mirrored** with the bass in the middle for a symmetrical wave |
+| **Wave cycles** | How many ups and downs across the view |
+| **Wave speed** | How fast the wave travels. Negative runs it the other way |
+| **Wave height** | How tall the wave can get |
+| **Resting motion** | How much it moves when the music is quiet. 0 lies flat in silence |
+| **Smoothness** | How smoothly the height changes along the wave |
+| **Fade at the ends** | Calms the wave towards the left and right edges |
+| **Beat pulse** | How much the whole wave swells with the beat |
+| **Strands** | How many lines of dots make up the ribbon |
+| **Sweep** | How far the inner strands trail the outer one. More sweep looks more 3D |
+| **Dot spacing**, **Dot size** | How far apart and how big the dots are |
+| **Inner strands fade** | Dims the strands near the centre line |
+| **Glow** | A soft glow around the dots |
+| **3D depth** | Perspective: how much the ribbon leans and spreads as it turns |
+| **Twist** | How many turns the ribbon makes across the view |
+| **Twist speed** | How fast it rolls. 0 holds it still |
+| **Tilt** | Leans the whole ribbon towards you |
+
+**Colours.** Open **Ribbon · Colours** to set the background and the three
+wave colours: left end, middle and right end.
+
 ---
 
 ## 8. Sequences: record a show, then sit back
@@ -270,7 +307,7 @@ A sequence is a recording of you changing the settings. Play it back and the
 view performs those changes again, with the same timing, while the music plays.
 It works like recording a macro.
 
-Sequences are available on decorative views. Today that's **Halo**.
+Sequences are available on decorative views: **Halo** and **Ribbon**.
 
 ### Record one
 
@@ -533,13 +570,13 @@ Try these first. They fix most problems:
 | **The video has no sound** | The drawer says *no sound* while recording when the audio couldn't be captured. Press play on the player once, then record again |
 | **The video is choppy** | Choose a smaller **Size** or **30 fps**, close other heavy tabs, and keep the tab visible while it records |
 | **The video won't open on my phone or Mac** | You recorded WebM (Firefox). Record in Chrome or Edge to get MP4 |
-| **There's no Background section** | Backgrounds are only on decorative views. Switch to **Halo**. If it's still missing, restart ComfyUI |
+| **There's no Background section** | Backgrounds are only on decorative views. Switch to **Halo** or **Ribbon**. If it's still missing, restart ComfyUI |
 | **My picture isn't in the list** | Check it's in `ComfyUI/user/nova_player/backgrounds/` (the path is shown under the list), ends in .png, .jpg, .webp or .gif, and isn't over 64 MB. Then press **↻** |
 | **"This image could not be loaded"** | The file is damaged or not really an image, or it was renamed or deleted. Pick another, or press **↻** |
 | **The background list shows an error** | Restart ComfyUI (a full restart, not only a browser refresh) |
 | **The ring is hard to see over my picture** | Raise **Darken** and **Blur**, or lower **Saturation** |
 | **The picture doesn't pulse** | Raise **Bass zoom pulse** above 0, raise **Bass sensitivity**, and check the music is playing. Songs with little bass pulse less |
-| **There's no Sequences section** | Sequences are only on decorative views. Switch to **Halo** |
+| **There's no Sequences section** | Sequences are only on decorative views. Switch to **Halo** or **Ribbon** |
 | **Recording or the sequence list shows an error** | Restart ComfyUI (a full restart, not only a browser refresh) |
 | **My sequence file isn't in the list** | Check it's in `ComfyUI/user/nova_player/sequences/halo/` and ends in `.json`. Switch to another view and back |
 | **"Ignoring N unusable settings"** | Normal for a file from a different version. The rest of the sequence still plays |

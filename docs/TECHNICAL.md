@@ -59,7 +59,7 @@ web/
     _template.js         copy this to add a view mode (not imported)
     waveform.js  spectrum.js  analyzer.js  spectrogram.js  combined.js
     peak_rms.js  lr_correlation.js  freq_percentages.js  combined_suite.js
-    fft_analyzer.js  rta_analyzer.js  projected_guidance.js  halo.js
+    fft_analyzer.js  rta_analyzer.js  projected_guidance.js  halo.js  ribbon.js
     _template_decorative.js   copy this for a decorative view (recorded sequences)
   ui/
     chrome.js            transport, meter, scrub, pills, hover glow, hit testing
@@ -437,7 +437,7 @@ after it in a log the user has already been writing to.
 A standard feature for decorative renderers: the user records themselves
 changing a view's settings and replays it, once, N times or in a loop.
 A renderer opts in with `sequences: true`; `registry.supportsSequences(id)`
-also requires a non-empty `params`. Halo is the first.
+also requires a non-empty `params`. Halo and Ribbon have it.
 
 | Piece | Where |
 |---|---|

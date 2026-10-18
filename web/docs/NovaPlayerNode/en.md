@@ -1,12 +1,13 @@
 # ComfyUI-NovaAudioPlayer
 
-An audio player node with thirteen live visualisers, a whole-file measurement
+An audio player node with fourteen live visualisers, a whole-file measurement
 strip computed in Python, and a theme system you can drive from inside the node.
 
 The views: waveform, spectrum/EQ, analyzer (goniometer + phase correlation),
 spectrogram, combined, peak/RMS, L/R correlation, frequency bands, combined
-suite, FFT analyzer, RTA analyzer, the APG artifact meter, and Halo (a
-decorative burst ring, display only).
+suite, FFT analyzer, RTA analyzer, the APG artifact meter, Halo (a
+decorative burst ring) and Ribbon (a decorative 3D dotted wave), both display
+only.
 
 ## Output
 
@@ -147,7 +148,7 @@ never silently discards them; **Reset node** clears them when you want that.
 **New** and **Save as** name a theme; that is the only decision that needs
 confirming, and it uses an inline field rather than a browser prompt.
 
-## Sequences (Halo)
+## Sequences (Halo, Ribbon)
 
 Decorative views can record you changing their settings and replay it.
 
@@ -166,7 +167,7 @@ folder up, or copy other people's files into it; the list re-reads the folder
 when you choose the view. Settings a file names that this view cannot use are
 skipped.
 
-## Background image (Halo)
+## Background image (Halo, Ribbon)
 
 Decorative views can show a picture behind them. Off by default.
 
