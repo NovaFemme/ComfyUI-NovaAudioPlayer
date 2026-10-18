@@ -22,6 +22,7 @@ The end-user guide is separate: `docs/NOVA_PLAYER_USER_GUIDE.md`.
 | **Halo view** | A 13th view. A ring of spectrum-driven spikes with drifting bubbles. Decorative only, never a measurement |
 | **Halo settings** | 24 settings: reaction, spikes, ring shape and tilt, motion (Spin / Rotate (3D) / Spin + rotate / Off, separate speeds), 3D depth, pulse, bubbles. Colour pickers for spikes, tips, ring and bubbles |
 | **Recorded sequences** | Record yourself changing a decorative view's settings, replay it once, N times or looped. A standard feature any renderer opts into with one line |
+| **Background images** | A picture from a folder behind a decorative view, off by default, with its own music-driven effects: bass zoom pulse, blur, darken, saturation, vignette, beat flash, bass shake, drift, rotate, colour cycle. A standard feature any renderer opts into with `backdrop: true` (added 18 Oct) |
 | **Decorative renderer template** | `web/renderers/_template_decorative.js` |
 | **Nodes 2.0 fixes** | The player now fills its node at any zoom, and a freshly placed node gets the whole player |
 | **Settings drawer restyle** | Larger modern controls, visible scrollbar, new "Display" section, double-click a slider to reset |
@@ -85,11 +86,29 @@ Behaviour worth knowing when testing:
 folder per renderer. Users may copy files in and out; the list re-reads the
 folder each time the view is chosen and after every save or delete.
 
+### 2.2a Background images
+
+1. Copy images (PNG, JPG, WebP, GIF, BMP, AVIF; ≤ 64 MB) into
+   `ComfyUI/user/nova_player/backgrounds/`. The folder is created the first
+   time the section lists it, and the drawer shows its path.
+2. Drawer → **Halo · Background** → **↻** → pick an image. Picking one turns
+   **Show background** on.
+3. Effects: Fit (Fill / Whole image / Stretch), Darken, Blur (px), Saturation,
+   Vignette, Bass zoom pulse, Bass sensitivity, Beat flash, Bass shake (px),
+   Slow drift, Slow rotate (°/s), Colour cycle (°/s).
+
+They are ordinary per-node renderer params (keys `bg*`), so they save with the
+workflow, reset with **Reset node**, and are recorded and validated in
+sequences. One folder for all views. A missing file shows as "(missing)" and
+the view falls back to its own background. Technical details: TECHNICAL.md →
+Background images.
+
 ### 2.3 The restyled drawer
 
 - Top block: theme picker, **New / Save as / ✕**, and the **Edits: This node /
   Theme** switch.
-- Sections: `⟨View⟩ · Settings`, `⟨View⟩ · Sequences` (if supported),
+- Sections: `⟨View⟩ · Settings`, `⟨View⟩ · Background` and
+  `⟨View⟩ · Sequences` (if supported),
   `⟨View⟩ · Colours`, `Player chrome · Colours`, **Display**.
 - **Display** holds Text size, Bar relief and Control hints. These moved out of
   the top block.
@@ -100,7 +119,8 @@ folder each time the view is chosen and after every save or delete.
 
 Copy `web/renderers/_template_decorative.js`, import it in `registry.js`, add
 it to `RENDERERS`, add a `mode.<id>` role to `nova_player/defaults.py`.
-`sequences: true` is the whole opt-in. The template header lists what that
+`sequences: true` is the whole opt-in for sequences; `backdrop: true` adds the
+background image (skip your opaque fill when `gfx.backdrop` is true). The template header lists what that
 commits the author to (stable param keys, only widen ranges, `aliases` for
 renamed select options, accumulate motion phase).
 
@@ -127,7 +147,9 @@ Base: `1d7a4c1`. Apply in this order (each was delivered as a `git am` patch).
 | 11 | Sequences: clock follows the song; drawer keeps its dragged width | host, panel |
 | 12 | Settings drawer: modern controls, visible scrollbar, Display section | panel |
 
-A thirteenth commit adds the two documents, the guide images and the in-app
+| 14 | Background images behind decorative views | new Python module, routes, `core/backdrop.js`, host, registry, panel, Halo |
+
+Commit 14 came after the documents and updates them. A thirteenth commit adds the two documents, the guide images and the in-app
 help section (this file's commit).
 
 ### 3.2 Files
@@ -139,6 +161,8 @@ help section (this file's commit).
 | `nova_player/sequences.py` | yes |
 | `web/core/sequences.js` | yes |
 | `web/renderers/halo.js` | yes |
+| `nova_player/backgrounds.py`, `web/core/backdrop.js` | yes (commit 14) |
+| `dev/tests/bgtest.mjs`, `test_backgrounds.py` | no |
 | `web/renderers/_template_decorative.js` | yes (reference file, not imported) |
 | `dev/tests/halotest.mjs`, `vuenodetest.mjs`, `seqtest.mjs`, `test_sequences.py` | no (`dev/` is in `.comfyignore`) |
 | `dev/harness-vuenode.html` | no |
@@ -160,9 +184,13 @@ help section (this file's commit).
 2. **The user guide is GitHub-only.** `docs/` is excluded from the registry
    package. What installed users see in-app is `web/docs/NovaPlayerNode/en.md`,
    which now has a short Sequences section. Keep the two in step.
+2a. **Commit 14 adds routes too** (`/nova_player/backgrounds`, `/nova_player/backgrounds/file/{name}`).
+   Without a restart the Background section lists nothing and reports an error.
 3. **Sequence files are user data outside the package**, in ComfyUI's `user`
    folder. Nothing in the package may assume they exist, and an update must not
    touch them. The package-root fallback folder `/sequences/` is in `.gitignore`.
+   The same goes for background images (`user/nova_player/backgrounds/`,
+   fallback `/backgrounds/`, also in `.gitignore`).
 4. **Visualiser count is thirteen.** `dev/tests/doccheck.mjs` enforces it
    against `registry.js` across README, `__init__.py`, `pyproject.toml`,
    `web/docs/NovaPlayerNode/en.md` and `HANDOVER.md`. It passes.
@@ -187,6 +215,7 @@ help section (this file's commit).
 | New JavaScript dependency or bundle | none |
 | File writes | only under the sequences folder; names cleaned to a safe set; every path resolved and checked to stay inside the folder; saves are atomic and never overwrite |
 | Request size | a sequence is capped at 2 MB and 50 000 steps server-side |
+| Background route | read-only: lists and serves images only; plain file name, image extension, not hidden, realpath directly inside the folder (symlinks out refused); never writes except creating the folder |
 
 ### 3.5 Compatibility
 
@@ -207,18 +236,22 @@ The dev server writes sequences to a temp folder, never a real user folder.
 | Suite | Expected |
 |---|---|
 | `dev/tests/test_sequences.py` | 27 passed |
+| `dev/tests/test_backgrounds.py` | 30 passed |
+| `dev/tests/bgtest.mjs` | 25 passed |
 | `dev/tests/seqtest.mjs` | 30 passed |
 | `dev/tests/halotest.mjs` | 26 passed |
 | `dev/tests/vuenodetest.mjs` | 34 passed |
 | `dev/tests/doccheck.mjs` | 11 passed |
 | `dev/tests/test_standards.py` | 10 passed |
-| `node dev/lint-templates.mjs` | `OK: 48 modules clean` |
+| `node dev/lint-templates.mjs` | `OK: 49 modules clean` |
 | `paneltest`, `scopetest`, `allcontrols`, `cliptest`, `scrolltest` | no FAIL lines (they print no total) |
 | `colorlive` 4, `invariants` 13, `tooltiptest` 17, `bartest` 21, `hinttest` 14, `apgtest` 33, `tiertest` 26, `e2e` 8, `benchtest` 22, `scaletest` 23, `freqtest` 9, `enginetest` 6 | all passed |
 
 The sequence routes in `routes.py` were also exercised directly under aiohttp
 (save, list, read, path-traversal rejected with 400, delete, 404 after delete).
-That was a one-off script, not a committed test.
+That was a one-off script, not a committed test. The background routes were
+checked the same way (list, serve with the right type, `..`/hidden/non-image
+names 400, missing 404).
 
 ### 3.7 What has and has not been verified
 
@@ -245,6 +278,8 @@ drawer.
 - The Halo image and the guide's screenshots are renders from the test
   harness, not captures from ComfyUI.
 - Sequences record settings only, not colours.
+- Background images: no upload button (files go in the folder by hand); one
+  image per node, no slideshow; video backgrounds not supported.
 - Looped playback snaps back to the start snapshot at each pass; there is no
   crossfade.
 - Not built: autoplay a sequence when audio starts; remembering the selected
@@ -268,6 +303,9 @@ drawer.
 - [ ] Record a sequence, play it looped, pause the song (sequence pauses),
       touch a slider (playback stops), delete it (asks first)
 - [ ] Confirm the file appears in `ComfyUI/user/nova_player/sequences/halo/`
+- [ ] Put an image in `ComfyUI/user/nova_player/backgrounds/`, pick it in
+      **Halo · Background**, turn up Bass zoom pulse and Blur; switch off
+- [ ] Background section absent on measurement views
 - [ ] Place a brand-new Nova Player under Nodes 2.0: it has a full-height
       player; zoom in and out: it fills the node
 - [ ] `docs/` and `dev/` absent from the published archive; `web/docs/` present

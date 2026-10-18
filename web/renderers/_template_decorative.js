@@ -38,6 +38,24 @@
  * 5. Measurement views must NOT set `sequences: true`. A meter whose settings
  *    change by themselves is a meter you cannot trust.
  *
+ * BACKGROUND IMAGE — the second opt-in flag:
+ *
+ *     backdrop: true
+ *
+ * adds a "Background" section to the drawer: a picture from
+ * ComfyUI/user/nova_player/backgrounds/ drawn BEHIND your renderer, with its
+ * own effects (bass zoom pulse, blur, darken, vignette, beat flash, shake,
+ * drift, rotate, colour cycle). It is off by default. host.js draws it before
+ * calling your frame() and sets `gfx.backdrop = true` when it did, so:
+ *
+ * 6. If you paint an opaque background, skip it when `gfx.backdrop` is true,
+ *    or you will cover the picture:
+ *        if (!gfx.backdrop) { ctx.fillStyle = palette.get("mydecor.bg"); ctx.fillRect(...); }
+ *    Everything else you draw goes on top as normal. The background params
+ *    (all named bg*) are merged into your schema by the registry — do not
+ *    declare keys starting with "bg" yourself. Measurement views must not set
+ *    `backdrop: true` either.
+ *
  * To add it: copy this file, fill it in, import it in registry.js, add it to
  * RENDERERS, and add a "mode.<id>" colour role (plus any roles you read) to
  * nova_player/defaults.py.
@@ -53,6 +71,8 @@ export default {
 
     // The whole feature, from the renderer's side.
     sequences: true,
+    // Optional background image behind the view (point 6).
+    backdrop: true,
 
     needs: { freq: true, time: false, peaks: false },
 

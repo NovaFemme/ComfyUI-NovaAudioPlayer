@@ -18,8 +18,9 @@ only want something good to look at while your music plays, skip to
 6. [The settings drawer](#6-the-settings-drawer)
 7. [Halo: the view made for watching](#7-halo-the-view-made-for-watching)
 8. [Sequences: record a show, then sit back](#8-sequences-record-a-show-then-sit-back)
-9. [Tips](#9-tips)
-10. [If you get stuck](#10-if-you-get-stuck)
+9. [A background picture behind Halo](#9-a-background-picture-behind-halo)
+10. [Tips](#10-tips)
+11. [If you get stuck](#11-if-you-get-stuck)
 
 ---
 
@@ -156,6 +157,7 @@ view you're looking at**. Switch views and the drawer follows.
 | Section | What's in it |
 |---|---|
 | **⟨View⟩ · Settings** | Sliders and switches for the current view |
+| **⟨View⟩ · Background** | A picture behind the view, with its own effects (decorative views only, see section 9) |
 | **⟨View⟩ · Sequences** | Record and replay (decorative views only, see section 8) |
 | **⟨View⟩ · Colours** | Every colour the current view uses |
 | **Player chrome · Colours** | Colours of the buttons, bars and text around the view |
@@ -332,7 +334,69 @@ tells you how many settings it ignored.
 
 ---
 
-## 9. Tips
+## 9. A background picture behind Halo
+
+Halo can show a picture of your own behind the ring: a photo, album art, a
+space scene. The picture has its own effects that move with the music,
+separate from the ring in front of it. It's **off** until you switch it on.
+
+![Halo over a background picture](images/guide/halo-background.png)
+
+### Add your pictures
+
+1. Find this folder (it's created the first time you open the section):
+
+   ```
+   ComfyUI/user/nova_player/backgrounds/
+   ```
+
+   The drawer shows the full path under the image list.
+2. Copy your pictures into it. **PNG, JPG, WebP and GIF** all work. Landscape
+   pictures fit the player best.
+
+### Show one
+
+![The Background section](images/guide/drawer-background.png)
+
+1. Switch to **Halo** and open the drawer (the gear).
+2. Open **Halo · Background**.
+3. Press **↻** to read the folder.
+4. Pick a picture from the list. It appears straight away, and **Show
+   background** switches on by itself.
+
+Turn **Show background** off to go back to Halo's plain background. Your
+picture and effect settings are kept for next time.
+
+### The effects
+
+| Setting | What it does |
+|---|---|
+| **Fit** | **Fill (crop)** covers the whole view. **Whole image** shows all of it, with black bars if the shape differs. **Stretch** fills the view without cropping |
+| **Darken** | Dims the picture so the ring stands out. Start around 0.3 |
+| **Blur (px)** | Softens the picture. A little blur makes the ring pop |
+| **Saturation** | 0 is black and white, 1 is normal, 2 is extra colourful |
+| **Vignette** | Darkens the edges |
+| **Bass zoom pulse** | The picture zooms in on every kick drum and eases back out. 0 is off |
+| **Bass sensitivity** | How easily the bass sets off the pulse, shake and flash. Raise it for quiet or soft music |
+| **Beat flash** | A short brightening on strong beats |
+| **Bass shake (px)** | The picture shudders with the bass |
+| **Slow drift** | A slow pan and breathe, even with no music |
+| **Slow rotate (°/s)** | Turns the picture slowly. Negative turns the other way |
+| **Colour cycle (°/s)** | Slowly shifts all the picture's colours around the rainbow |
+
+**Recipes**
+
+- **Calm:** Darken 0.4, Blur 6, Slow drift 0.5, everything else 0.
+- **Club:** Bass zoom pulse 0.08, Beat flash 0.4, Bass shake 4, Darken 0.3.
+- **Trippy:** Colour cycle 20, Slow rotate 2, Blur 3.
+
+Background settings are ordinary settings: they're saved with the node, and
+they're recorded in [sequences](#8-sequences-record-a-show-then-sit-back), so a
+sequence can fade the picture in or turn up the pulse at the drop.
+
+---
+
+## 10. Tips
 
 - **Big screen?** Turn up **Text size** under **Display**.
 - **Drawer feels cramped?** Drag its left edge to widen it.
@@ -347,7 +411,7 @@ tells you how many settings it ignored.
 
 ---
 
-## 10. If you get stuck
+## 11. If you get stuck
 
 Try these first. They fix most problems:
 
@@ -367,6 +431,12 @@ Try these first. They fix most problems:
 | **I can't move or select the node** | Drag it by its **title bar**. Clicks on the player itself control the player. If the node fills the screen, zoom out with the mouse wheel first |
 | **Part of the Halo ring doesn't move** | Turn up **Even out** and **High boost** |
 | **Halo looks too busy or too bright** | Lower **Intensity** and **Pulse intensity**. Raise **Softness** |
+| **There's no Background section** | Backgrounds are only on decorative views. Switch to **Halo**. If it's still missing, restart ComfyUI |
+| **My picture isn't in the list** | Check it's in `ComfyUI/user/nova_player/backgrounds/` (the path is shown under the list), ends in .png, .jpg, .webp or .gif, and isn't over 64 MB. Then press **↻** |
+| **"This image could not be loaded"** | The file is damaged or not really an image, or it was renamed or deleted. Pick another, or press **↻** |
+| **The background list shows an error** | Restart ComfyUI (a full restart, not only a browser refresh) |
+| **The ring is hard to see over my picture** | Raise **Darken** and **Blur**, or lower **Saturation** |
+| **The picture doesn't pulse** | Raise **Bass zoom pulse** above 0, raise **Bass sensitivity**, and check the music is playing. Songs with little bass pulse less |
 | **There's no Sequences section** | Sequences are only on decorative views. Switch to **Halo** |
 | **Recording or the sequence list shows an error** | Restart ComfyUI (a full restart, not only a browser refresh) |
 | **My sequence file isn't in the list** | Check it's in `ComfyUI/user/nova_player/sequences/halo/` and ends in `.json`. Switch to another view and back |

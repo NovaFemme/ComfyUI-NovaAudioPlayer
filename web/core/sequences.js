@@ -90,6 +90,8 @@ export function checkSetting(schema, key, value) {
     const spec = schema && Object.prototype.hasOwnProperty.call(schema, key) ? schema[key] : null;
     if (!spec) return undefined;                                   // no such setting
     if (spec.type === "toggle") return typeof value === "boolean" ? value : undefined;
+    // A file name; whether it exists is the loader's business, not the schema's.
+    if (spec.type === "image") return typeof value === "string" && value.length <= 255 ? value : undefined;
     if (spec.type === "select") {
         if (typeof value !== "string") return undefined;
         const v = (spec.aliases && spec.aliases[value]) || value;

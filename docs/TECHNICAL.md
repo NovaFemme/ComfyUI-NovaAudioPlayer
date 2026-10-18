@@ -20,6 +20,7 @@ behind individual decisions see [the design notes](design/).
   - [Two RMS conventions](#two-rms-conventions)
   - [The panel_info output](#the-panel_info-output)
 - [Recorded sequences](#recorded-sequences)
+- [Background images](#background-images)
 - [Where settings are stored](#where-settings-are-stored)
 - [HTTP endpoints](#http-endpoints)
 - [Local development and tests](#local-development-and-tests)
@@ -52,6 +53,7 @@ web/
     gfx.js               drawing primitives + the gfx object renderers receive
     host.js              DOM canvas, RAF loop, pointer input, per-node state
     sequences.js         recorded sequences: file API, validation, recorder, player
+    backdrop.js          background image behind decorative views: params, loader, effects
   renderers/
     registry.js          the single list everything else is derived from
     _template.js         copy this to add a view mode (not imported)
@@ -95,7 +97,8 @@ For a **decorative** view (made to be watched, not read), copy
 `_template_decorative.js` instead. It is the same contract plus
 `sequences: true`, which adds [recorded sequences](#recorded-sequences) with no
 code of your own. Read its header before choosing param keys: your `params` are
-the sequence file format.
+the sequence file format. Add `backdrop: true` as well for an optional
+[background image](#background-images) behind the view.
 
 Any colour role your renderer declares must exist in `defaults.py`, or
 `palette.get()` returns **magenta** and warns — by design, so a missing role is
@@ -496,6 +499,63 @@ list the old value in `aliases` (Halo maps `circle → spin` and
 
 ---
 
+## Background images
+
+A picture behind a decorative view, with effects that follow the music. Off by
+default; per node, like every other renderer setting.
+
+A renderer opts in with `backdrop: true`; `registry.supportsBackdrop(id)` is
+the test. The registry then merges `BACKDROP_PARAMS` (all keys `bg*`, all
+tagged `section: "background"`) into that renderer's `paramSchema`, so they are
+saved, reset, recorded in sequences and validated exactly like its own params.
+The drawer leaves `section`-tagged params out of `⟨View⟩ · Settings` and builds
+a `⟨View⟩ · Background` section from them.
+
+| Piece | Where |
+|---|---|
+| Params, image loader, bass follower, `drawBackdrop()` | `web/core/backdrop.js` |
+| Drawing it before `renderer.frame()` | `host.js` `_draw()` |
+| The drawer section | `settings-panel.js` `backgroundSection()` |
+| Listing and serving files, safe names | `nova_player/backgrounds.py` |
+
+**Drawing order.** `host._draw()` calls `drawBackdrop(gfx, rect, sig, onLoad)`
+first and sets `gfx.backdrop` to its result (true only when an image was
+actually drawn). A renderer that paints an opaque background must skip it when
+`gfx.backdrop` is true — Halo does `if (!gfx.backdrop) fillRect(...)`.
+Everything else draws on top unchanged. A throw in the backdrop is caught and
+logged; the renderer still draws.
+
+**Effects** (`bg*` params): fit (cover / contain / stretch), darken, blur,
+saturation, vignette, bass zoom pulse with its own sensitivity, beat flash,
+bass shake, slow drift (pan + breathe), slow rotate, colour cycle (hue-rotate).
+Blur and saturation are baked into an offscreen copy keyed on
+image | size | fit | blur | saturation | dpr, so a static setting costs one
+`drawImage` per frame; only colour cycle uses a live canvas filter. Motion is
+accumulated from `dt` (a speed change never jumps). For cover and stretch the
+zoom never drops below what hides the edges for the current offset and angle.
+
+**The bass follower** averages 30–160 Hz (`freqDb` when present, else bytes),
+then normalises against a slow floor and a 2 s peak so the pulse works at any
+loudness. Attack 0.3 / release 0.85 smoothing; a beat is the level jumping
+0.28 above its 0.6 s average, at most every 180 ms, and drives the flash. Paused
+audio holds the last level. `needsOf()` turns on `freq` for any backdrop
+renderer.
+
+**Images** load once per page into a shared cache keyed by name
+(`loading` / `ready` / `error`); a load or failure calls back so the node
+redraws and the drawer updates. The drawer's ↻ re-reads the folder and clears
+the cache, so a replaced file is fetched again. A saved name whose file is gone
+shows as "(missing)" and the renderer draws its own background.
+
+**Files** live in `<ComfyUI>/user/nova_player/backgrounds/` (fallback
+`output/`, then the package's `/backgrounds/`; `NOVA_BACKGROUNDS_DIR`
+overrides). One folder for every view. PNG, JPG, WebP, GIF, BMP, AVIF; files
+over 64 MB are ignored. The server only lists and reads: a name must be a plain
+file name with an image extension, not hidden, whose realpath is directly in
+the folder (symlinks out are refused).
+
+---
+
 ## Where settings are stored
 
 **On disk** (`config/`), shared by every node:
@@ -540,6 +600,8 @@ All under `/nova_player/`.
 | GET | `/sequences/{renderer}/{name}` | one sequence file |
 | POST | `/sequences/{renderer}` | save `{name, sequence}`; returns the name used |
 | DELETE | `/sequences/{renderer}/{name}` | delete one sequence |
+| GET | `/backgrounds` | `{folder, items: [{name, bytes}]}` (creates the folder) |
+| GET | `/backgrounds/file/{name}` | the image itself |
 
 Every filename is basenamed and its realpath verified to stay inside the temp
 directory — the original passed URL input straight to `os.path.join`.

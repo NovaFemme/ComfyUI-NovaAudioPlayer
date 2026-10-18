@@ -23,6 +23,9 @@ Route map (all under the /nova_player/ namespace the node already owns):
     GET    /nova_player/sequences/{renderer}/{name}  one sequence
     POST   /nova_player/sequences/{renderer}         save {name, sequence}
     DELETE /nova_player/sequences/{renderer}/{name}  delete one
+
+    GET    /nova_player/backgrounds                 list background images
+    GET    /nova_player/backgrounds/file/{name}     one image
 """
 
 import io
@@ -33,6 +36,7 @@ import folder_paths
 
 from .config_manager import manager
 from .sequences import store as sequence_store
+from .backgrounds import store as background_store
 from .peaks_cache import get_cached_peaks, cache_peaks, read_peaks_sidecar
 
 logger = logging.getLogger("NovaAudioPlayer")
@@ -371,6 +375,27 @@ def register_routes() -> bool:
         ok, result = sequence_store.delete(request.match_info["renderer_id"],
                                            request.match_info["name"])
         return _seq_reply(ok, result, "message")
+
+    # ------------------------------------------------------------------
+    # Background images (decorative renderers). See backgrounds.py.
+    # ------------------------------------------------------------------
+
+    @routes.get("/nova_player/backgrounds")
+    async def list_backgrounds(request):
+        ok, result = background_store.list()
+        if not ok:
+            return web.json_response({"status": "error", "message": result}, status=500)
+        return web.json_response({"status": "success", **result})
+
+    @routes.get("/nova_player/backgrounds/file/{name}")
+    async def serve_background(request):
+        ok, result = background_store.resolve(request.match_info["name"])
+        if not ok:
+            return web.json_response({"status": "error", "message": result},
+                                     status=404 if result == "Not found" else 400)
+        path, mime = result
+        return web.FileResponse(path, headers={"Content-Type": mime,
+                                               "Cache-Control": "no-cache"})
 
     logger.info("[NovaAudioPlayer] Routes registered")
     return True

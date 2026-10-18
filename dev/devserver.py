@@ -32,6 +32,7 @@ sys.path.insert(0, str(ROOT))             # so `import nova_player` resolves
 try:
     from nova_player.config_manager import NovaConfigManager
     from nova_player.sequences import SequenceStore
+    from nova_player.backgrounds import BackgroundStore
 except ModuleNotFoundError as e:
     sys.exit(
         f"Could not import nova_player from {ROOT}\n"
@@ -55,6 +56,9 @@ from urllib.parse import unquote
 SEQ_ROOT = os.environ.get("NOVA_SEQUENCES_DIR") or os.path.join(
     tempfile.gettempdir(), "nova_dev_sequences")
 sequences = SequenceStore(SEQ_ROOT)
+BG_ROOT = os.environ.get("NOVA_BACKGROUNDS_DIR") or os.path.join(
+    tempfile.gettempdir(), "nova_dev_backgrounds")
+backgrounds = BackgroundStore(BG_ROOT)
 
 
 def _seq_parts(path):
@@ -72,6 +76,26 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         pass
 
     def do_GET(self):
+        if self.path.startswith("/nova_player/backgrounds/file/"):
+            name = unquote(self.path.split("?", 1)[0][len("/nova_player/backgrounds/file/"):])
+            ok, res = backgrounds.resolve(name)
+            if not ok:
+                return self._json({"status": "error", "message": res},
+                                  404 if res == "Not found" else 400)
+            path, mime = res
+            with open(path, "rb") as f:
+                body = f.read()
+            self.send_response(200)
+            self.send_header("Content-Type", mime)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-cache")
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if self.path.split("?", 1)[0] == "/nova_player/backgrounds":
+            ok, res = backgrounds.list()
+            return self._json({"status": "success", **res} if ok
+                              else {"status": "error", "message": res}, 200 if ok else 500)
         if self.path.startswith("/nova_player/sequences/"):
             rid, name = _seq_parts(self.path)
             if name is None:

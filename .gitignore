@@ -2,6 +2,11 @@
 # The test suite also deletes these before paneltest/scopetest.
 config/*.json
 
+# Recorded sequences, only when ComfyUI's user folder is unavailable (the
+# package fallback in nova_player/sequences.py). User content, not source.
+/sequences/
+/backgrounds/
+
 # Waveform peak sidecars written next to rendered audio.
 *.peaks.json
 

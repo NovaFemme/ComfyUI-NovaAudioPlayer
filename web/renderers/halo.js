@@ -174,6 +174,8 @@ export default {
     // Decorative: offers recorded sequences (core/sequences.js) — the user
     // records themselves playing with these settings and replays it.
     sequences: true,
+    // ...and a background image behind it (core/backdrop.js), off by default.
+    backdrop: true,
 
     // freqDb: the unclamped float spectrum. The byte spectrum floors every
     // bin below -100 dBFS at 0, which on real material is most of the top
@@ -402,8 +404,11 @@ export default {
         const punch = Math.max(0.2, 1 + 0.45 * (pulseGain - 1) * store.level);
 
         clipped(ctx, rect, () => {
-            ctx.fillStyle = palette.get("halo.bg");
-            ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+            // With a background image showing, the host has already painted it.
+            if (!gfx.backdrop) {
+                ctx.fillStyle = palette.get("halo.bg");
+                ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+            }
 
             // Bubbles, behind the ring. Batched by (colour, alpha step) the
             // same way as the streaks: one path per bucket, sixteen buckets.

@@ -121,7 +121,7 @@ An individual ramp can pin its own space with
 
 Opened with the gear. It is scoped to the view you are currently looking at:
 switch the view with the pill and the drawer follows. One section is open at a
-time: the active view's settings, its sequences (decorative views only), its
+time: the active view's settings, its background and sequences (decorative views only), its
 colours, the shared player chrome colours, and **Display** (text size, bar
 relief, control hints). Drag the drawer's left edge to widen it. Double-click a
 slider to reset that setting to its default.
@@ -166,6 +166,21 @@ folder up, or copy other people's files into it; the list re-reads the folder
 when you choose the view. Settings a file names that this view cannot use are
 skipped.
 
+## Background image (Halo)
+
+Decorative views can show a picture behind them. Off by default.
+
+1. Put PNG, JPG, WebP or GIF files in `ComfyUI/user/nova_player/backgrounds/`
+   (the drawer shows the path).
+2. Open **Halo · Background**, press **↻**, pick an image. Picking one switches
+   **Show background** on.
+
+Effects, separate from the view in front: fit, darken, blur, saturation,
+vignette, **bass zoom pulse** and its sensitivity, beat flash, bass shake,
+slow drift, slow rotate, colour cycle. They are ordinary per-node settings, so
+they can be recorded in a sequence. Restart ComfyUI after updating the pack:
+the image list is a new server route.
+
 ## Where settings are stored
 
 ```
@@ -189,6 +204,8 @@ overrides into a named theme on disk and clears them from the node.
 | POST | `/nova_player/config/renderer/{id}` | persist renderer params |
 | POST | `/nova_player/config/reload` | re-read both files from disk |
 | DELETE | `/nova_player/config/theme/{name}` | delete a theme |
+| GET | `/nova_player/backgrounds` | list background images and the folder |
+| GET | `/nova_player/backgrounds/file/{name}` | one background image |
 
 A missing or malformed config file never stops the node: values fall back to
 `nova_player/defaults.py` and the parse error is logged with its line number.

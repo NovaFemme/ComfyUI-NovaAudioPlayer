@@ -33,6 +33,8 @@ import rta_analyzer from "./rta_analyzer.js";
 import projected_guidance from "./projected_guidance.js";
 import halo from "./halo.js";
 
+import { BACKDROP_PARAMS } from "../core/backdrop.js";
+
 /** Cycle order of the view button. */
 export const RENDERERS = [
     waveform, 
@@ -65,17 +67,29 @@ export function nextRendererId(id) {
 
 /** Default values pulled from a renderer's param schema. */
 export function defaultParams(id) {
-    const r = BY_ID.get(id);
-    if (!r || !r.params) return {};
     const out = {};
-    for (const [key, spec] of Object.entries(r.params)) out[key] = spec.default;
+    for (const [key, spec] of Object.entries(paramSchema(id))) out[key] = spec.default;
     return out;
 }
 
-/** Every param schema, for the settings panel. */
+/**
+ * Every param schema, for the settings panel. A renderer with `backdrop: true`
+ * also gets the standard background-image settings (core/backdrop.js), tagged
+ * `section: "background"` so the drawer gives them their own section.
+ */
 export function paramSchema(id) {
     const r = BY_ID.get(id);
-    return (r && r.params) || {};
+    const own = (r && r.params) || {};
+    return r && r.backdrop === true ? { ...own, ...BACKDROP_PARAMS } : own;
+}
+
+/**
+ * Does this renderer offer a background image (core/backdrop.js)?
+ * Decorative renderers opt in with `backdrop: true`. Off by default per node.
+ */
+export function supportsBackdrop(id) {
+    const r = BY_ID.get(id);
+    return !!(r && r.backdrop === true);
 }
 
 /** Colour role for a mode's pill — themes name them "mode.<id>". */
@@ -100,7 +114,9 @@ export function measurePillWidth(ctx, id) {
 /** Union of the analyser data the active renderer requires. */
 export function needsOf(id) {
     const r = getRenderer(id);
-    return r.needs || { freq: true, time: true, peaks: true };
+    const n = r.needs || { freq: true, time: true, peaks: true };
+    // The background's effects follow the bass, so they need the spectrum.
+    return r.backdrop === true && !n.freq ? { ...n, freq: true } : n;
 }
 
 /**
@@ -111,7 +127,7 @@ export function needsOf(id) {
  */
 export function supportsSequences(id) {
     const r = BY_ID.get(id);
-    return !!(r && r.sequences === true && r.params && Object.keys(r.params).length);
+    return !!(r && r.sequences === true && Object.keys(paramSchema(id)).length);
 }
 
 /** Every colour role any renderer declares — used to group the panel. */

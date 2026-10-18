@@ -591,6 +591,9 @@ function ensureStylesheet() {
 }
 .nova-seq__rectext { overflow-wrap: anywhere; font-weight: 500; }
 
+.nova-bg__effects { display: grid; gap: calc(13 * var(--np-u)); transition: opacity .15s; }
+.nova-bg__effects.nova-bg__off { opacity: .5; }
+.nova-bg__imagerow { row-gap: calc(6 * var(--np-u)); }
 .nova-panel :focus-visible { outline: 2px solid var(--np-accent); outline-offset: 2px; }
 .nova-panel input[type="range"]:focus-visible { outline: none; }
 @media (prefers-reduced-motion: reduce) {
@@ -1246,6 +1249,92 @@ export function createSettingsPanel(ctl) {
         load();
     }
 
+    /**
+     * "Background" — an image behind a decorative view, with effects that
+     * follow the music. Off until the user switches it on or picks an image.
+     * Images come from one folder, re-read each time the view is chosen and on
+     * the refresh button. See core/backdrop.js.
+     */
+    function backgroundSection(id, renderer, schema) {
+        const g = section("background", `${renderer.label} · background`);
+        const entries = Object.entries(schema).filter(([, spec]) => spec.section === "background");
+        const effects = el("div", "nova-bg__effects");
+
+        for (const [key, spec] of entries) {
+            if (key === "bgImage") {
+                const row = el("div", "nova-row nova-bg__imagerow");
+                const label = el("label", null, spec.label || "Image");
+                const line = el("div", "nova-row__wide nova-seq__row");
+                const pick = el("select", "nova-seq__pick nova-bg__pick");
+                pick.title = "Images in the backgrounds folder";
+                const refresh = el("button", "nova-btn nova-btn--icon", "↻");
+                refresh.title = "Re-read the backgrounds folder";
+                refresh.setAttribute("aria-label", "Refresh image list");
+                line.append(pick, refresh);
+                const hint = el("div", "nova-row__wide nova-seq__folder", "");
+                const note = el("div", "nova-row__wide nova-seq__dim", "");
+                row.append(label, line, note, hint);
+                g.appendChild(row);
+
+                let items = [];
+                const fill = () => {
+                    const cur = ctl.getParam(id, "bgImage") || "";
+                    pick.replaceChildren();
+                    const none = el("option", null, items.length ? "— choose an image —" : "No images in the folder yet");
+                    none.value = "";
+                    pick.appendChild(none);
+                    for (const it of items) {
+                        const o = el("option", null, it.name);
+                        o.value = it.name;
+                        pick.appendChild(o);
+                    }
+                    // A saved choice whose file has gone stays visible, marked.
+                    if (cur && !items.some(i => i.name === cur)) {
+                        const o = el("option", null, `${cur} (missing)`);
+                        o.value = cur;
+                        pick.appendChild(o);
+                    }
+                    pick.value = cur;
+                };
+                const load = async () => {
+                    const res = await ctl.bgList();
+                    if (ctl.activeRenderer() !== id) return;
+                    if (!res.ok) { say(`Backgrounds: ${res.message}`, "error"); items = []; }
+                    else {
+                        items = res.items;
+                        hint.textContent = res.folder ? `Folder: ${res.folder}` : "";
+                        hint.title = res.folder
+                            ? `${res.folder}\nPut PNG, JPG, WebP or GIF images here, then press ↻.` : "";
+                    }
+                    fill();
+                };
+                pick.onchange = () => {
+                    ctl.setParam(id, "bgImage", pick.value);
+                    // Choosing a picture means you want to see it.
+                    if (pick.value && ctl.getParam(id, "bgEnabled") !== true) ctl.setParam(id, "bgEnabled", true);
+                };
+                refresh.onclick = async () => { ctl.bgForget?.(); await load(); say(`${items.length} image${items.length === 1 ? "" : "s"} found`, "ok"); };
+                syncers.push(() => {
+                    const cur = ctl.getParam(id, "bgImage") || "";
+                    if (document.activeElement !== pick && pick.value !== cur) fill();
+                    const st = cur ? ctl.bgImageState(cur) : "none";
+                    note.hidden = !(st === "error" || (!cur && ctl.getParam(id, "bgEnabled") === true));
+                    note.textContent = st === "error" ? "This image could not be loaded."
+                                                      : "Choose an image to show.";
+                    row.classList.toggle("nova-row--local", ctl.isParamLocal(id, "bgImage"));
+                });
+                load();
+                continue;
+            }
+            const row = paramRow(id, key, spec);
+            if (key === "bgEnabled") g.appendChild(row);
+            else effects.appendChild(row);
+        }
+        g.appendChild(effects);
+        // Effects dim while the background is off, but stay adjustable.
+        syncers.push(() => effects.classList.toggle("nova-bg__off", ctl.getParam(id, "bgEnabled") !== true));
+    }
+
     function build() {
         const id = ctl.activeRenderer();
         const renderer = getRenderer(id);
@@ -1258,12 +1347,14 @@ export function createSettingsPanel(ctl) {
             .replace(/^./, c => c.toUpperCase());
 
         const schema = paramSchema(id);
-        if (Object.keys(schema).length) {
+        // Params tagged with a section (the background image's) get their own.
+        const mine = Object.entries(schema).filter(([, spec]) => !spec.section);
+        if (mine.length) {
             const g = section("settings", `${renderer.label} · settings`);
-            for (const [key, spec] of Object.entries(schema)) {
-                g.appendChild(paramRow(id, key, spec));
-            }
+            for (const [key, spec] of mine) g.appendChild(paramRow(id, key, spec));
         }
+
+        if (ctl.bgSupported && ctl.bgSupported(id)) backgroundSection(id, renderer, schema);
 
         if (ctl.seqSupported && ctl.seqSupported(id)) sequencesSection(id, renderer);
 

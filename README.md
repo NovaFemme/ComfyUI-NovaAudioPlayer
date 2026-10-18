@@ -347,6 +347,23 @@ end. **🗑** deletes a sequence after an "Are you sure?".
 Measurement views deliberately do not have this: a meter whose settings change
 by themselves is a meter you cannot trust.
 
+### A background picture that moves with the bass
+
+Decorative views can show a picture behind them. It's off until you want it.
+Put your images (PNG, JPG, WebP or GIF) in
+**`ComfyUI/user/nova_player/backgrounds/`**, open the drawer's
+**Halo · Background** section, press **↻** and pick one. Choosing an image
+switches it on.
+
+![Halo over a background image](docs/images/guide/halo-background.png)
+
+The picture has its own effects, separate from the view in front of it:
+**Bass zoom pulse** (the picture punches in on the kick), **Blur**, **Darken**,
+**Saturation**, **Vignette**, **Beat flash**, **Bass shake**, **Slow drift**,
+**Slow rotate** and **Colour cycle**, with fill, fit-whole or stretch. All of
+them are ordinary settings, so they are saved with the node and can be part of
+a recorded sequence.
+
 ---
 
 ## Renderers, themes and tested versions

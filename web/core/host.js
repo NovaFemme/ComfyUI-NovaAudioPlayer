@@ -32,7 +32,9 @@ import {
 import { normalise, prune, DEFAULT_STATE } from "./state.js";
 import {
     getRenderer, nextRendererId, RENDERER_IDS, defaultParams, paramSchema, supportsSequences,
+    supportsBackdrop,
 } from "../renderers/registry.js";
+import { drawBackdrop, listBackgrounds, imageState, forgetImages } from "./backdrop.js";
 import {
     SequencePlayer, SequenceRecorder, cleanName, deleteSequence, listSequences,
     loadSequence, saveSequence,
@@ -533,6 +535,15 @@ export class PlayerHost {
         const rect = { x: L.wfX, y: L.wfTop, w: L.totalW, h: L.wfH };
         if (rect.w > renderer.minSize.w && rect.h > renderer.minSize.h) {
             const gfx = this._gfxFor(renderer.id, L);
+            // Background image layer (decorative renderers, off by default).
+            gfx.backdrop = false;
+            if (renderer.backdrop === true) {
+                try {
+                    gfx.backdrop = drawBackdrop(gfx, rect, sig, this._bgLoaded ||= () => { this.markDirty(); this._syncPanelSoon(); });
+                } catch (e) {
+                    console.warn("[NovaPlayer] background image failed:", e);
+                }
+            }
             try {
                 renderer.frame(gfx, rect, sig);
             } catch (e) {
@@ -1004,6 +1015,10 @@ export class PlayerHost {
 
             // Recorded sequences — see core/sequences.js.
             seqSupported: (id) => supportsSequences(id),
+            bgSupported: (id) => supportsBackdrop(id),
+            bgList: () => listBackgrounds(),
+            bgImageState: (name) => imageState(name),
+            bgForget: () => { forgetImages(); this.markDirty(); },
             seqList: (id) => listSequences(id),
             seqState: () => self.seqState(),
             seqStartRecording: (name) => self.seqStartRecording(name),
