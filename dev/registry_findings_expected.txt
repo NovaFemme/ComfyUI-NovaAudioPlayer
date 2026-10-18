@@ -35,4 +35,5 @@ web/core/audio-engine.js || js-connect || source.connect(gain); || WebAudio: aud
 web/core/audio-engine.js || js-connect || source.connect(analyserL); || WebAudio: mono source to the left analyser.
 web/core/audio-engine.js || js-connect || source.connect(analyserR); || WebAudio: mono source to the right analyser.
 web/core/audio-engine.js || js-connect || gain.connect(ctx.destination); || WebAudio: gain node to the speakers.
+web/core/audio-engine.js || js-connect || src.connect(dest); || WebAudio: the audio element to a MediaStreamDestination, the soundtrack of Save as video (recorded in the browser, never sent anywhere). Added with video export.
 web/js/nova_sqlite_browser.js || js-connect || if (t) node.connect(FIXED_OUTPUTS + i, t, l.slot); || LiteGraph: re-links a node output after the column outputs are rebuilt. A canvas link, not a connection.
