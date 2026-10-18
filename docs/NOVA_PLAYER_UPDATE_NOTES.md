@@ -97,6 +97,14 @@ folder each time the view is chosen and after every save or delete.
    Vignette, Bass zoom pulse, Bass sensitivity, Beat flash, Bass shake (px),
    Slow drift, Slow rotate (°/s), Colour cycle (°/s).
 
+4. **Image sequence:** a sub-folder of numbered frames (`00001.png` …
+   `01000.png`; numeric order, gaps allowed). **Source → Sequence**, pick the
+   folder, set **Playback fps** and **Loop the sequence**. Frame = song time ×
+   fps, so it pauses and seeks with the song; loop off holds the last frame.
+   Frames stream (≤ 96 decoded at once); a late frame keeps the previous one on
+   screen. Matching frame count to song length is the user's job — the drawer
+   shows the length. Use JPG/WebP near the node's size for smooth playback.
+
 They are ordinary per-node renderer params (keys `bg*`), so they save with the
 workflow, reset with **Reset node**, and are recorded and validated in
 sequences. One folder for all views. A missing file shows as "(missing)" and
@@ -147,6 +155,7 @@ Base: `1d7a4c1`. Apply in this order (each was delivered as a `git am` patch).
 | 11 | Sequences: clock follows the song; drawer keeps its dragged width | host, panel |
 | 12 | Settings drawer: modern controls, visible scrollbar, Display section | panel |
 
+| 15 | Background image sequences: numbered frames played with the song, loop | backgrounds.py, routes, `core/backdrop.js`, host, panel |
 | 14 | Background images behind decorative views | new Python module, routes, `core/backdrop.js`, host, registry, panel, Halo |
 
 Commit 14 came after the documents and updates them. A thirteenth commit adds the two documents, the guide images and the in-app
@@ -184,7 +193,8 @@ help section (this file's commit).
 2. **The user guide is GitHub-only.** `docs/` is excluded from the registry
    package. What installed users see in-app is `web/docs/NovaPlayerNode/en.md`,
    which now has a short Sequences section. Keep the two in step.
-2a. **Commit 14 adds routes too** (`/nova_player/backgrounds`, `/nova_player/backgrounds/file/{name}`).
+2a. **Commits 14 and 15 add routes too** (`/nova_player/backgrounds`, `/nova_player/backgrounds/file/{name}`,
+   `/nova_player/backgrounds/seq/{folder}[/{name}]`).
    Without a restart the Background section lists nothing and reports an error.
 3. **Sequence files are user data outside the package**, in ComfyUI's `user`
    folder. Nothing in the package may assume they exist, and an update must not
@@ -236,8 +246,9 @@ The dev server writes sequences to a temp folder, never a real user folder.
 | Suite | Expected |
 |---|---|
 | `dev/tests/test_sequences.py` | 27 passed |
-| `dev/tests/test_backgrounds.py` | 30 passed |
+| `dev/tests/test_backgrounds.py` | 50 passed |
 | `dev/tests/bgtest.mjs` | 25 passed |
+| `dev/tests/bgseqtest.mjs` | 25 passed |
 | `dev/tests/seqtest.mjs` | 30 passed |
 | `dev/tests/halotest.mjs` | 26 passed |
 | `dev/tests/vuenodetest.mjs` | 34 passed |
@@ -279,7 +290,7 @@ drawer.
   harness, not captures from ComfyUI.
 - Sequences record settings only, not colours.
 - Background images: no upload button (files go in the folder by hand); one
-  image per node, no slideshow; video backgrounds not supported.
+  image or sequence per node; video files not supported (use frames).
 - Looped playback snaps back to the start snapshot at each pass; there is no
   crossfade.
 - Not built: autoplay a sequence when audio starts; remembering the selected
@@ -305,6 +316,9 @@ drawer.
 - [ ] Confirm the file appears in `ComfyUI/user/nova_player/sequences/halo/`
 - [ ] Put an image in `ComfyUI/user/nova_player/backgrounds/`, pick it in
       **Halo · Background**, turn up Bass zoom pulse and Blur; switch off
+- [ ] Put a folder of numbered frames in `backgrounds/`, Source → Sequence,
+      pick it; it plays with the song, pauses with it, loops (and holds when
+      Loop is off)
 - [ ] Background section absent on measurement views
 - [ ] Place a brand-new Nova Player under Nodes 2.0: it has a full-height
       player; zoom in and out: it fills the node

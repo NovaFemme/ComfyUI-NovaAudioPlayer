@@ -525,7 +525,8 @@ actually drawn). A renderer that paints an opaque background must skip it when
 Everything else draws on top unchanged. A throw in the backdrop is caught and
 logged; the renderer still draws.
 
-**Effects** (`bg*` params): fit (cover / contain / stretch), darken, blur,
+**Source** (`bgSource`): one image (`bgImage`) or an image sequence
+(`bgFolder`, `bgFps`, `bgLoop`, below). **Effects** (`bg*` params): fit (cover / contain / stretch), darken, blur,
 saturation, vignette, bass zoom pulse with its own sensitivity, beat flash,
 bass shake, slow drift (pan + breathe), slow rotate, colour cycle (hue-rotate).
 Blur and saturation are baked into an offscreen copy keyed on
@@ -546,6 +547,24 @@ renderer.
 redraws and the drawer updates. The drawer's ↻ re-reads the folder and clears
 the cache, so a replaced file is fetched again. A saved name whose file is gone
 shows as "(missing)" and the renderer draws its own background.
+
+**Image sequences.** `bgSource: "sequence"` plays a sub-folder of numbered
+frames (`<backgrounds>/<folder>/00001.png …`) instead of one image, locked to
+the song: `frameIndex(sig.currentTime, bgFps, count, bgLoop)` = ⌊t × fps⌋,
+wrapped when `bgLoop` is on, else clamped to the last frame. Paused holds,
+seeking jumps. Frames are names that are only digits plus an image extension,
+ordered numerically (gaps allowed). The folder's frame list is fetched once
+per page (`getFrameList`); frames stream through one page-wide LRU of
+`FRAME_CACHE` (96) decoded images: each draw requests the frame window
+`[at-1, at+ahead]` (ahead = 1.5 s of frames, 6–48), and evicts everything else
+over the cap (setting `src = ""` cancels pending loads). If the exact frame is
+not decoded yet, the newest decoded frame before it is drawn, then the first
+decoded one after it, then whatever was last on screen — frames drop, the
+picture never blinks. Frame URLs carry a `?v=` that ↻ changes, and the route
+sends `max-age=600`, so replaced files are refetched only on ↻. Each new frame
+rebakes the blur/saturation copy, so blur on a sequence costs one filtered
+`drawImage` per frame. The drawer shows `N frames · length at fps · then
+loops/holds` to help match the folder to the song; matching is the user's job.
 
 **Files** live in `<ComfyUI>/user/nova_player/backgrounds/` (fallback
 `output/`, then the package's `/backgrounds/`; `NOVA_BACKGROUNDS_DIR`
@@ -600,8 +619,10 @@ All under `/nova_player/`.
 | GET | `/sequences/{renderer}/{name}` | one sequence file |
 | POST | `/sequences/{renderer}` | save `{name, sequence}`; returns the name used |
 | DELETE | `/sequences/{renderer}/{name}` | delete one sequence |
-| GET | `/backgrounds` | `{folder, items: [{name, bytes}]}` (creates the folder) |
+| GET | `/backgrounds` | `{folder, items: [{name, bytes}], folders: [{name, frames, first, last}]}` (creates the folder) |
 | GET | `/backgrounds/file/{name}` | the image itself |
+| GET | `/backgrounds/seq/{folder}` | `{frames: [names]}` in numeric order |
+| GET | `/backgrounds/seq/{folder}/{name}` | one frame (`max-age=600`) |
 
 Every filename is basenamed and its realpath verified to stay inside the temp
 directory — the original passed URL input straight to `os.path.join`.

@@ -337,7 +337,7 @@ tells you how many settings it ignored.
 ## 9. A background picture behind Halo
 
 Halo can show a picture of your own behind the ring: a photo, album art, a
-space scene. The picture has its own effects that move with the music,
+space scene, or an animation made of numbered frames. The picture has its own effects that move with the music,
 separate from the ring in front of it. It's **off** until you switch it on.
 
 ![Halo over a background picture](images/guide/halo-background.png)
@@ -366,6 +366,47 @@ separate from the ring in front of it. It's **off** until you switch it on.
 
 Turn **Show background** off to go back to Halo's plain background. Your
 picture and effect settings are kept for next time.
+
+### Play an animation instead (image sequence)
+
+Instead of one picture, the background can be a folder of numbered pictures
+that play like a flip-book, in step with the song.
+
+![A sequence folder chosen in the Background section](images/guide/drawer-background-sequence.png)
+
+1. Inside the backgrounds folder, make a new folder, for example `Aurora`.
+2. Put your frames in it, numbered in order:
+
+   ```
+   ComfyUI/user/nova_player/backgrounds/Aurora/00001.png
+   ComfyUI/user/nova_player/backgrounds/Aurora/00002.png
+   …
+   ComfyUI/user/nova_player/backgrounds/Aurora/01000.png
+   ```
+
+   Most video tools can export a clip as numbered frames like this. Any number
+   of digits works, and a missing number is simply skipped.
+3. In **Halo · Background**, press **↻**, set **Source** to **Sequence** and
+   pick your folder. The list shows how many frames it has.
+4. Set **Playback fps**: how many frames play per second of song.
+5. **Loop the sequence** on: when the frames run out, it starts again. Off: it
+   stays on the last frame.
+
+Under the folder the drawer tells you how long your frames last, for example
+*1000 frames · 41.7 s at 24 frames/s · then loops*. Matching that to your song
+is up to you: for a 3-minute song at 24 fps you'd need 4320 frames to cover it
+without looping.
+
+Good to know:
+
+- **The animation follows the song.** Pause the music and it pauses; jump to
+  another point and it jumps too.
+- **All the effects still work** on top of the animation, including the bass
+  zoom pulse and blur.
+- **Smooth playback:** frames are loaded a moment ahead as the song plays.
+  JPG or WebP frames about the size of your player load fastest. Very large
+  PNGs at a high fps may skip frames; the picture never goes blank, it just
+  holds the last frame that arrived.
 
 ### The effects
 
@@ -431,6 +472,9 @@ Try these first. They fix most problems:
 | **I can't move or select the node** | Drag it by its **title bar**. Clicks on the player itself control the player. If the node fills the screen, zoom out with the mouse wheel first |
 | **Part of the Halo ring doesn't move** | Turn up **Even out** and **High boost** |
 | **Halo looks too busy or too bright** | Lower **Intensity** and **Pulse intensity**. Raise **Softness** |
+| **My sequence folder isn't in the list** | It must be directly inside `backgrounds/`, and the frames must be named with numbers only, like `00001.png`. Press **↻** |
+| **The animation stutters or skips** | Lower **Playback fps**, or export smaller JPG or WebP frames |
+| **The animation stops on one picture** | It reached the last frame with **Loop the sequence** off. Turn loop on, or add more frames |
 | **There's no Background section** | Backgrounds are only on decorative views. Switch to **Halo**. If it's still missing, restart ComfyUI |
 | **My picture isn't in the list** | Check it's in `ComfyUI/user/nova_player/backgrounds/` (the path is shown under the list), ends in .png, .jpg, .webp or .gif, and isn't over 64 MB. Then press **↻** |
 | **"This image could not be loaded"** | The file is damaged or not really an image, or it was renamed or deleted. Pick another, or press **↻** |

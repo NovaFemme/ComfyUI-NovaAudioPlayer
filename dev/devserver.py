@@ -92,6 +92,28 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
+        if self.path.startswith("/nova_player/backgrounds/seq/"):
+            parts = [unquote(x) for x in self.path.split("?", 1)[0][len("/nova_player/backgrounds/seq/"):].split("/")]
+            if len(parts) == 1:
+                ok, res = backgrounds.frames(parts[0])
+                if not ok:
+                    return self._json({"status": "error", "message": res}, 404 if res == "Not found" else 400)
+                return self._json({"status": "success", "frames": res}, 200)
+            if len(parts) != 2:
+                return self._json({"status": "error", "message": "Invalid name"}, 400)
+            ok, res = backgrounds.resolve_frame(parts[0], parts[1])
+            if not ok:
+                return self._json({"status": "error", "message": res}, 404 if res == "Not found" else 400)
+            path, mime = res
+            with open(path, "rb") as f:
+                body = f.read()
+            self.send_response(200)
+            self.send_header("Content-Type", mime)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "max-age=600")
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if self.path.split("?", 1)[0] == "/nova_player/backgrounds":
             ok, res = backgrounds.list()
             return self._json({"status": "success", **res} if ok

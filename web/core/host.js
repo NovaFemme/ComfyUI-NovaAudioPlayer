@@ -34,7 +34,7 @@ import {
     getRenderer, nextRendererId, RENDERER_IDS, defaultParams, paramSchema, supportsSequences,
     supportsBackdrop,
 } from "../renderers/registry.js";
-import { drawBackdrop, listBackgrounds, imageState, forgetImages } from "./backdrop.js";
+import { drawBackdrop, listBackgrounds, imageState, forgetImages, folderState, forgetSequences, getFrameList } from "./backdrop.js";
 import {
     SequencePlayer, SequenceRecorder, cleanName, deleteSequence, listSequences,
     loadSequence, saveSequence,
@@ -1018,7 +1018,10 @@ export class PlayerHost {
             bgSupported: (id) => supportsBackdrop(id),
             bgList: () => listBackgrounds(),
             bgImageState: (name) => imageState(name),
-            bgForget: () => { forgetImages(); this.markDirty(); },
+            bgForget: () => { forgetImages(); forgetSequences(); this.markDirty(); },
+            bgFolderState: (name) => folderState(name),
+            bgLoadFolder: (name) => { getFrameList(name, this._bgLoaded || (() => this._syncPanelSoon())); },
+            bgFrameIndex: () => this._storeFor(this.state.viewMode)?.bdSeqIndex ?? -1,
             seqList: (id) => listSequences(id),
             seqState: () => self.seqState(),
             seqStartRecording: (name) => self.seqStartRecording(name),

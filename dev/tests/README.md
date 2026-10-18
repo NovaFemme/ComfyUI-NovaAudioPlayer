@@ -61,7 +61,8 @@ that already holds that colour makes them fail for no reason:
 | `tiertest.mjs` | Hint precedence: a level fault suppresses generation-stage hypotheses |
 | `invariants.mjs` | Cross-path inequalities between the meter and the Python bench |
 | `bgtest.mjs` | Background images: section only on backdrop views, off by default, folder listing, pick switches it on and paints behind Halo, blur/darken change pixels, bass zoom pulse (deterministic, on its own canvas), bad and missing names, off restores Halo's background, sequences validate bg settings |
-| `test_backgrounds.py` | Background folder reader: listing, image types only, hidden/dir/symlink-out skipped, path escapes refused, size cap, never writes |
+| `bgseqtest.mjs` | Image-sequence backgrounds: folder listing, drawer source switch, frame = song time × fps, loop wraps / off holds, bounded frame cache on a 160-frame folder, host frame after a paused seek, hostile folder/frame names, sequences validate the new settings |
+| `test_backgrounds.py` | Background folder reader: listing, image types only, hidden/dir/symlink-out skipped, path escapes refused, size cap, never writes; sequence folders: numeric frame order, non-frames skipped, frame and folder escapes refused |
 | `test_sequences.py` | Sequence store: safe names, no path escape, no overwrite, broken files listed, per-renderer folders |
 | `test_madow.py` | Madow: parameter table, validation, hashing, presets, and the Inputs/Unpack split |
 

@@ -114,5 +114,46 @@ store.list(); store.resolve("Sunset.png"); store.resolve("../secret.png")
 ck("reading never changes the folder", sorted(os.listdir(folder)) == before)
 ck("the file outside is untouched", open(outside, "rb").read() == PNG)
 
+# -- image sequences ----------------------------------------------------------
+seqdir = os.path.join(folder, "Storm")
+os.mkdir(seqdir)
+for name in ("00001.png", "00002.png", "00010.png", "3.png", "notes.txt", "cover.png", ".00004.png", "00005.svg"):
+    with open(os.path.join(seqdir, name), "wb") as f:
+        f.write(PNG)
+os.mkdir(os.path.join(folder, "empty"))
+os.mkdir(os.path.join(seqdir, "00006.png"))          # a directory with a frame name
+if have_link:
+    os.symlink(outside, os.path.join(seqdir, "00007.png"))
+
+ok, res = store.list()
+fl = {f["name"]: f for f in res.get("folders", [])}
+ck("a folder of numbered frames is listed as a sequence", "Storm" in fl, str(list(fl)))
+ck("…with its frame count, first and last", fl.get("Storm", {}).get("frames") == 4
+   and fl["Storm"]["first"] == "00001.png" and fl["Storm"]["last"] == "00010.png", str(fl.get("Storm")))
+ck("a folder with no frames is not listed", "empty" not in fl)
+ck("sequence folders are not listed as images", "Storm" not in [i["name"] for i in res["items"]])
+
+ok, frames = store.frames("Storm")
+ck("frames are in numeric order, gaps allowed", ok and frames == ["00001.png", "00002.png", "3.png", "00010.png"], str(frames))
+ck("non-numbered, hidden, non-image, dir and symlinked frames are skipped",
+   not any(n in frames for n in ("cover.png", "notes.txt", ".00004.png", "00005.svg", "00006.png", "00007.png")))
+ok, (path, mime) = store.resolve_frame("Storm", "00002.png")
+ck("resolves a frame", ok and os.path.realpath(path) == os.path.realpath(os.path.join(seqdir, "00002.png")) and mime == "image/png")
+for folder_name, name in (("..", "secret.png"), ("Storm", "../00001.png"), ("Storm", "cover.png"),
+                          ("../x", "00001.png"), (".hidden", "00001.png"), ("Storm/..", "00001.png"),
+                          ("Storm", "00001.txt"), (None, "00001.png"), ("Storm", None)):
+    ok, msg = store.resolve_frame(folder_name, name)
+    ck(f"refuses frame {folder_name!r}/{name!r}", not ok, str(msg))
+ok, msg = store.resolve_frame("Storm", "00099.png")
+ck("a missing frame is 'Not found'", not ok and msg == "Not found")
+ok, msg = store.frames("Nope")
+ck("a missing folder is 'Not found'", not ok and msg == "Not found")
+ok, msg = store.frames("../")
+ck("a folder name that escapes is refused", not ok and msg == "Invalid folder")
+if have_link:
+    os.symlink(base, os.path.join(folder, "linkdir"))
+    ok, msg = store.frames("linkdir")
+    ck("a symlinked folder pointing out is refused", not ok, str(msg))
+
 print(f"\n{PASS} passed, {FAIL} failed")
 sys.exit(1 if FAIL else 0)

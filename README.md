@@ -357,6 +357,12 @@ switches it on.
 
 ![Halo over a background image](docs/images/guide/halo-background.png)
 
+Or play an **animation**: put a folder of numbered frames (`00001.png`,
+`00002.png` … `01000.png`) inside `backgrounds/`, set **Source** to
+**Sequence** and pick the folder. The frames play in step with the song at the
+**Playback fps** you choose, pause when the song pauses, and **Loop** or hold
+the last frame when they run out.
+
 The picture has its own effects, separate from the view in front of it:
 **Bass zoom pulse** (the picture punches in on the kick), **Blur**, **Darken**,
 **Saturation**, **Vignette**, **Beat flash**, **Bass shake**, **Slow drift**,

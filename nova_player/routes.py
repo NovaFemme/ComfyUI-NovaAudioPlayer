@@ -26,6 +26,8 @@ Route map (all under the /nova_player/ namespace the node already owns):
 
     GET    /nova_player/backgrounds                 list background images
     GET    /nova_player/backgrounds/file/{name}     one image
+    GET    /nova_player/backgrounds/seq/{folder}    frame names of an image sequence
+    GET    /nova_player/backgrounds/seq/{folder}/{name}  one frame
 """
 
 import io
@@ -396,6 +398,27 @@ def register_routes() -> bool:
         path, mime = result
         return web.FileResponse(path, headers={"Content-Type": mime,
                                                "Cache-Control": "no-cache"})
+
+    @routes.get("/nova_player/backgrounds/seq/{folder}")
+    async def list_background_frames(request):
+        ok, result = background_store.frames(request.match_info["folder"])
+        if not ok:
+            return web.json_response({"status": "error", "message": result},
+                                     status=404 if result == "Not found" else 400)
+        return web.json_response({"status": "success", "frames": result})
+
+    @routes.get("/nova_player/backgrounds/seq/{folder}/{name}")
+    async def serve_background_frame(request):
+        ok, result = background_store.resolve_frame(request.match_info["folder"],
+                                                    request.match_info["name"])
+        if not ok:
+            return web.json_response({"status": "error", "message": result},
+                                     status=404 if result == "Not found" else 400)
+        path, mime = result
+        # Frames stream at up to 60/s; let the browser reuse them for a while
+        # instead of revalidating each one. ↻ in the drawer busts this.
+        return web.FileResponse(path, headers={"Content-Type": mime,
+                                               "Cache-Control": "max-age=600"})
 
     logger.info("[NovaAudioPlayer] Routes registered")
     return True

@@ -175,6 +175,12 @@ Decorative views can show a picture behind them. Off by default.
 2. Open **Halo · Background**, press **↻**, pick an image. Picking one switches
    **Show background** on.
 
+For an animation, put numbered frames in a sub-folder
+(`backgrounds/<name>/00001.png`, `00002.png` …), set **Source** to
+**Sequence** and pick the folder. Frames follow the song at **Playback fps**
+(frame = song time × fps); **Loop the sequence** wraps, off holds the last
+frame. The drawer shows how long the frames last at that speed.
+
 Effects, separate from the view in front: fit, darken, blur, saturation,
 vignette, **bass zoom pulse** and its sensitivity, beat flash, bass shake,
 slow drift, slow rotate, colour cycle. They are ordinary per-node settings, so
@@ -206,6 +212,8 @@ overrides into a named theme on disk and clears them from the node.
 | DELETE | `/nova_player/config/theme/{name}` | delete a theme |
 | GET | `/nova_player/backgrounds` | list background images and the folder |
 | GET | `/nova_player/backgrounds/file/{name}` | one background image |
+| GET | `/nova_player/backgrounds/seq/{folder}` | frame names of an image sequence |
+| GET | `/nova_player/backgrounds/seq/{folder}/{name}` | one frame |
 
 A missing or malformed config file never stops the node: values fall back to
 `nova_player/defaults.py` and the parse error is logged with its line number.

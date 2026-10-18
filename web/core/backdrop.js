@@ -16,6 +16,18 @@
  * The effects read the audio themselves (low band of the spectrum), so they
  * are independent of whatever the renderer in front is doing.
  *
+ * IMAGE SEQUENCES. Instead of one picture, the background can be a folder of
+ * numbered frames (backgrounds/<folder>/00001.png ...) played as an animation
+ * locked to the SONG's clock: frame = song time × frames per second. Pause the
+ * song and the picture holds; seek and it jumps. When the frames run out it
+ * loops, or holds the last frame. Matching the number of frames to the song is
+ * the user's job: 1000 frames at 24 fps last 41.7 s.
+ *
+ * Frames are streamed, never all loaded: a window just ahead of the playhead is
+ * fetched and decoded while older frames are dropped (FRAME_CACHE). If a frame
+ * is not ready in time the newest ready frame before it stays on screen, so a
+ * slow disk drops frames rather than flickering.
+ *
  * COST. Blur and saturation are baked once into an offscreen copy sized to the
  * view, rebuilt only when the image, the view size or those two settings
  * change. Each frame then draws that copy once with a transform (zoom, shake,
@@ -31,7 +43,13 @@ const S = "background";
 /** Merged into the params of every renderer with `backdrop: true`. */
 export const BACKDROP_PARAMS = {
     bgEnabled:  { type: "toggle", default: false, label: "Show background", section: S },
+    bgSource:   { type: "select", default: "image", label: "Source", section: S,
+                  options: [{ value: "image", label: "Image" },
+                            { value: "sequence", label: "Sequence" }] },
     bgImage:    { type: "image",  default: "",    label: "Image", section: S },
+    bgFolder:   { type: "folder", default: "",    label: "Sequence folder", section: S },
+    bgFps:      { type: "range", min: 1, max: 60, step: 1, default: 24, label: "Playback fps", section: S },
+    bgLoop:     { type: "toggle", default: true, label: "Loop the sequence", section: S },
     bgFit:      { type: "select", default: "cover", label: "Fit", section: S,
                   options: [{ value: "cover", label: "Fill (crop)" },
                             { value: "contain", label: "Whole image" },
@@ -89,13 +107,160 @@ export function imageState(name) {
 /** Forget cached images, so a file replaced on disk is fetched again. */
 export function forgetImages() { IMAGES.clear(); }
 
-/** { ok, folder, items: [{ name, bytes }] } */
+// ---------------------------------------------------------------------------
+// Image sequences — frame lists per folder, and a streaming frame cache
+// ---------------------------------------------------------------------------
+
+const FOLDERS = new Map();         // folder -> { state, frames: [names], message? }
+const FRAMES = new Map();          // url -> { img, state, used }  (insertion = LRU order)
+/** Decoded frames kept at once, across every player on the page. */
+export const FRAME_CACHE = 96;
+let bust = Date.now().toString(36); // changes on ↻, so replaced frames are refetched
+
+export function frameUrl(folder, name) {
+    return `/nova_player/backgrounds/seq/${encodeURIComponent(folder)}/${encodeURIComponent(name)}?v=${bust}`;
+}
+
+/** The folder's frame names, or null while loading / on error. */
+export function getFrameList(folder, onReady) {
+    if (!folder) return null;
+    let e = FOLDERS.get(folder);
+    if (!e) {
+        e = { state: "loading", frames: [], waiters: new Set() };
+        FOLDERS.set(folder, e);
+        fetch(`/nova_player/backgrounds/seq/${encodeURIComponent(folder)}`, { cache: "no-store" })
+            .then(r => r.json().then(d => ({ r, d })))
+            .then(({ r, d }) => {
+                if (!r.ok || d.status !== "success") throw new Error(d.message || `HTTP ${r.status}`);
+                e.frames = Array.isArray(d.frames) ? d.frames : [];
+                e.state = e.frames.length ? "ready" : "error";
+                if (!e.frames.length) e.message = "No numbered frames in this folder";
+            })
+            .catch(err => { e.state = "error"; e.message = String(err && err.message || err); })
+            .finally(() => {
+                const fs = [...e.waiters]; e.waiters.clear();
+                for (const f of fs) { try { f(e.state); } catch { /* a closed node */ } }
+            });
+    }
+    if (e.state === "ready") return e.frames;
+    if (e.state === "loading" && onReady) e.waiters.add(onReady);
+    return null;
+}
+
+/** "none" | "loading" | "ready" | "error", plus the frame count when ready. */
+export function folderState(folder) {
+    const e = folder && FOLDERS.get(folder);
+    return e ? { state: e.state, frames: e.frames.length, message: e.message || "" } : { state: "none", frames: 0 };
+}
+
+function touchFrame(url, onReady) {
+    let e = FRAMES.get(url);
+    if (e) { FRAMES.delete(url); FRAMES.set(url, e); return e; }   // most recent last
+    const img = new Image();
+    img.decoding = "async";
+    e = { img, state: "loading" };
+    FRAMES.set(url, e);
+    img.onload = () => {
+        // decode() off the main thread where supported, so the draw never stalls.
+        const fin = () => { e.state = "ready"; if (onReady) try { onReady(); } catch { /* closed */ } };
+        if (img.decode) img.decode().then(fin, fin); else fin();
+    };
+    img.onerror = () => { e.state = "error"; };
+    img.src = url;
+    return e;
+}
+
+function trimFrames(keep) {
+    for (const [url, e] of FRAMES) {
+        if (FRAMES.size <= FRAME_CACHE) break;
+        if (keep.has(url)) continue;
+        e.img.onload = e.img.onerror = null;
+        e.img.src = "";                 // cancel a pending load, release memory
+        FRAMES.delete(url);
+    }
+}
+
+/** An evicted frame has its src cleared; drawing it would throw. */
+const usable = img => !!img && img.complete && img.naturalWidth > 0;
+
+/** Which frame the song is on, or -1 past the end of a sequence that does not loop. */
+export function frameIndex(songTime, fps, count, loop) {
+    if (!(count > 0)) return -1;
+    const i = Math.floor(Math.max(0, songTime || 0) * Math.max(1, fps || 1) + 1e-6);
+    if (loop) return i % count;
+    return Math.min(i, count - 1);
+}
+
+/**
+ * The image to show for this moment of the song: the exact frame if it is
+ * decoded, else the newest decoded frame before it. Queues the frames ahead.
+ */
+function sequenceImage(store, p, sig, onReady) {
+    const frames = getFrameList(p.bgFolder, onReady);
+    if (!frames) return usable(store.bdSeqImg) && store.bdSeqFolder === p.bgFolder ? store.bdSeqImg : null;
+    const fps = Math.max(1, Math.min(60, p.bgFps || 24));
+    const loop = p.bgLoop !== false;
+    const n = frames.length;
+    const at = frameIndex(sig.currentTime, fps, n, loop);
+    store.bdSeqIndex = at;
+    if (at < 0) return null;
+
+    // Look ahead ~1.5 s (at least 6, at most 48 frames) and one behind.
+    const ahead = Math.max(6, Math.min(48, Math.round(fps * 1.5)));
+    const keep = new Set();
+    let best = null;
+    for (let k = -1; k <= ahead; k++) {
+        let j = at + k;
+        if (j < 0) continue;
+        if (j >= n) { if (!loop) break; j %= n; }
+        const url = frameUrl(p.bgFolder, frames[j]);
+        keep.add(url);
+        // Request in order of need; the browser queues them.
+        // While playing the next frame comes anyway; paused (after a seek), ask
+        // for one redraw when the exact frame arrives.
+        const e = touchFrame(url, k === 0 && !sig.playing ? onReady : null);
+        if (k <= 0 && e.state === "ready") best = e.img;   // the exact frame wins (k = 0 is last)
+    }
+    if (!best) {
+        // Behind (slow disk, or just seeked): the newest decoded frame before
+        // the playhead, else the first decoded one ahead of it.
+        for (let k = 2; k <= ahead * 2 && !best; k++) {
+            let j = at - k;
+            if (j < 0) { if (!loop) break; j = ((j % n) + n) % n; }
+            const u = frameUrl(p.bgFolder, frames[j]), e = FRAMES.get(u);
+            if (e && e.state === "ready") { best = e.img; keep.add(u); }
+        }
+        for (let k = 1; k <= ahead && !best; k++) {
+            let j = at + k;
+            if (j >= n) { if (!loop) break; j %= n; }
+            const e = FRAMES.get(frameUrl(p.bgFolder, frames[j]));
+            if (e && e.state === "ready") best = e.img;
+        }
+    }
+    trimFrames(keep);
+    if (best) { store.bdSeqImg = best; store.bdSeqFolder = p.bgFolder; return best; }
+    // Not ready yet: keep what was on screen (same folder), so it never blinks.
+    return usable(store.bdSeqImg) && store.bdSeqFolder === p.bgFolder ? store.bdSeqImg : null;
+}
+
+/** For tests: how many frames are held right now. */
+export const _frameCacheSize = () => FRAMES.size;
+
+/** Forget frame lists and frames, so files changed on disk are read again. */
+export function forgetSequences() {
+    FOLDERS.clear();
+    for (const e of FRAMES.values()) { e.img.onload = e.img.onerror = null; e.img.src = ""; }
+    FRAMES.clear();
+    bust = Date.now().toString(36);
+}
+
+/** { ok, folder, items: [{ name, bytes }], folders: [{ name, frames, first, last }] } */
 export async function listBackgrounds() {
     try {
         const r = await fetch("/nova_player/backgrounds", { cache: "no-store" });
         const d = await r.json();
         if (!r.ok || d.status !== "success") return { ok: false, message: d.message || `HTTP ${r.status}` };
-        return { ok: true, folder: d.folder, items: d.items || [] };
+        return { ok: true, folder: d.folder, items: d.items || [], folders: d.folders || [] };
     } catch (e) {
         return { ok: false, message: String(e && e.message || e) };
     }
@@ -167,8 +332,8 @@ function baked(store, img, w, h, fit, blur, sat, dpr) {
     // A "contain" copy is the image only; the others are exactly the view.
     const cw = fit === "contain" ? fw : w, ch = fit === "contain" ? fh : h;
     const c = store.bdCanvas || document.createElement("canvas");
-    c.width = Math.max(1, Math.round(cw * scale));
-    c.height = Math.max(1, Math.round(ch * scale));
+    const pw = Math.max(1, Math.round(cw * scale)), ph = Math.max(1, Math.round(ch * scale));
+    if (c.width !== pw || c.height !== ph) { c.width = pw; c.height = ph; }
     const x = c.getContext("2d");
     x.setTransform(scale, 0, 0, scale, 0, 0);
     x.clearRect(0, 0, cw, ch);
@@ -196,8 +361,15 @@ function baked(store, img, w, h, fit, blur, sat, dpr) {
  */
 export function drawBackdrop(gfx, rect, sig, onReady) {
     const { ctx, params: p, store } = gfx;
-    if (!p || p.bgEnabled !== true || !p.bgImage) return false;
-    const img = getImage(p.bgImage, onReady);
+    if (!p || p.bgEnabled !== true) return false;
+    let img;
+    if (p.bgSource === "sequence") {
+        if (!p.bgFolder) return false;
+        img = sequenceImage(store, p, sig, onReady);
+    } else {
+        if (!p.bgImage) return false;
+        img = getImage(p.bgImage, onReady);
+    }
     if (!img) return false;
 
     const now = gfx.now || 0;
