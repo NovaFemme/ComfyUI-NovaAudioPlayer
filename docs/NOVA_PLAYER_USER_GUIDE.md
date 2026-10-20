@@ -539,6 +539,14 @@ on every view, and is made for sharing a Halo show.
      type one) and an optional **Artist** line over the video. Choose the
      **Position**, and **Show for** a number of seconds (it fades in and out)
      or *always*. While this section is open the node shows a preview.
+     Under **Title text** and **Artist text** each line has its own **Font**,
+     **Size** (% of the normal size, 30–300 %, so it looks the same at 720p
+     and 4K) and **Colour**. The font has to be installed on your computer;
+     if it is not, a similar one is used. Pick **Other (type a name)** to use
+     any installed font by its name, for example *Bebas Neue*.
+
+     ![The Title card: font, size and colour for each line](images/guide/drawer-title.png)
+
    - **Logo:** **Show logo** puts a picture from your backgrounds folder in a
      **Corner** (a PNG with a transparent background works best), with
      **Size** and **Opacity**.
@@ -634,6 +642,7 @@ Try these first. They fix most problems:
 | **"Render faster than real time" can't be ticked** | Your browser has no WebCodecs. Use a recent Chrome, Edge or the ComfyUI desktop app |
 | **"Offline render needs a song"** | Run the workflow so the player has a file. The demo can't be rendered offline |
 | **The video isn't in ComfyUI's output folder** | Set **Save to** to **ComfyUI output** or **Both**, and restart ComfyUI once after updating (it's a new server route). Look in `ComfyUI/output/nova_player/videos/` |
+| **The title font looks like the normal one** | That font is not installed on this computer, so the browser used a similar one. Pick another, or install the font and choose **Other (type a name)** |
 | **The title shows the file name** | Type your own in **Title**. It only uses the file name when that box is empty |
 | **The video is choppy** | Choose a smaller **Size** or **30 fps**, close other heavy tabs, and keep the tab visible while it records |
 | **The video won't open on my phone or Mac** | You recorded WebM (Firefox). Record in Chrome or Edge to get MP4 |

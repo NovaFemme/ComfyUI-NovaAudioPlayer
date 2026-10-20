@@ -390,10 +390,20 @@ function ensureStylesheet() {
     color: color-mix(in srgb, var(--nova-card) 62%, var(--nova-panel-text));
 }
 .nova-card.nova-bg__off { opacity: .5; }
+.nova-card__sub {
+    font-size: calc(10 * var(--np-u)); font-weight: 600; letter-spacing: .05em;
+    margin: calc(4 * var(--np-u)) 0 calc(-4 * var(--np-u));
+    padding-top: calc(8 * var(--np-u));
+    border-top: 1px solid color-mix(in srgb, var(--nova-card) 22%, transparent);
+    color: color-mix(in srgb, var(--nova-card) 45%, var(--nova-panel-text));
+}
+.nova-card__sub[hidden] { display: none; }
 
 /* -- rows ----------------------------------------------------------------------- */
 .nova-row {
-    display: grid; grid-template-columns: 1fr auto; align-items: center;
+    /* The label keeps room for a short word ("Font", "Position") even when
+       the control beside it is wide; longer labels still end in "…". */
+    display: grid; grid-template-columns: minmax(min(5.2em, 42%), 1fr) auto; align-items: center;
     gap: calc(5 * var(--np-u)) calc(10 * var(--np-u));
     min-height: calc(22 * var(--np-u));
 }
@@ -1546,6 +1556,24 @@ export function createSettingsPanel(ctl) {
             });
             return { row, input };
         };
+        const colourRow = (parent, label, key) => {
+            const row = el("div", "nova-row");
+            const wrap = el("div", "nova-color");
+            const well = el("input");
+            well.type = "color";
+            well.title = label;
+            const push = () => { ctl.videoSetOptions({ [key]: well.value }); };
+            well.addEventListener("input", push);
+            well.addEventListener("change", push);
+            wrap.appendChild(well);
+            row.append(el("label", null, label), wrap);
+            parent.appendChild(row);
+            syncers.push(() => {
+                if (document.activeElement !== well) well.value = opt(key) || "#ffffff";
+                well.disabled = busy();
+            });
+            return row;
+        };
         // Show/hide a card's settings with its own on/off toggle.
         const follows = (key, rows) => syncers.push(() => { for (const r of rows) r.hidden = !opt(key); });
 
@@ -1585,7 +1613,21 @@ export function createSettingsPanel(ctl) {
         const tArtist = textRow(title, "Artist", "artistText", "Artist (optional)");
         const tPos = selectRow(title, "Position", "titlePos", [["bottom-left", "Bottom left"], ["bottom-center", "Bottom centre"], ["top-left", "Top left"], ["center", "Centre"]]);
         const tHold = rangeRow(title, "Show for", "titleHold", 0, 60, 1, v => (v ? `${v} s` : "always"));
-        follows("title", [tText.row, tArtist.row, tPos.row, tHold]);
+        // Font, size and colour, for the title line and the artist line.
+        const fonts = Object.entries(ctl.videoFonts?.() || {}).map(([k, v]) => [k, v.label]);
+        const fontTip = "The font must be installed on this computer; if it is not, a similar one is used. Other: type the name of any installed font";
+        const textStyle = (who, name) => {
+            const head = el("div", "nova-card__sub", `${name} text`);
+            title.appendChild(head);
+            const font = selectRow(title, "Font", `${who}Font`, fonts, fontTip);
+            const custom = textRow(title, "Name", `${who}FontName`, "installed font, e.g. Bebas Neue");
+            const size = rangeRow(title, "Size", `${who}Size`, 30, 300, 5, v => `${v}%`);
+            const colour = colourRow(title, "Colour", `${who}Color`);
+            syncers.push(() => { custom.row.hidden = !opt("title") || opt(`${who}Font`) !== "custom"; });
+            return [head, font.row, size, colour];
+        };
+        const tStyle = textStyle("title", "Title"), aStyle = textStyle("artist", "Artist");
+        follows("title", [tText.row, tArtist.row, tPos.row, tHold, ...tStyle, ...aStyle]);
 
         // -- Logo -----------------------------------------------------------------
         const logo = card(g, "Logo");

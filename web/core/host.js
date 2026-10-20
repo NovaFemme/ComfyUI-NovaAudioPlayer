@@ -43,7 +43,7 @@ import {
 import {
     VideoRecording, normaliseVideo, pickMime, extFor, videoSize, videoScale, videoMbps,
     fadeFactor, drawOverlays, titleText,
-    videoFileName, videoFormats, downloadBlob, VIDEO_SIZES,
+    videoFileName, videoFormats, downloadBlob, VIDEO_SIZES, TITLE_FONTS,
 } from "./video-export.js";
 import * as chrome from "../ui/chrome.js";
 import { drawBenchButton, drawBenchPanel } from "../ui/bench-panel.js";
@@ -1373,6 +1373,7 @@ export class PlayerHost {
             bgFrameIndex: () => this._storeFor(this.state.viewMode)?.bdSeqIndex ?? -1,
             // Video export — see core/video-export.js.
             videoSizes: () => VIDEO_SIZES,
+            videoFonts: () => TITLE_FONTS,
             songName: () => titleText({ titleText: "" }, self.data && self.data.filename),
             videoOptions: () => self.videoOptions(),
             videoSetOptions: (patch) => self.videoSetOptions(patch),

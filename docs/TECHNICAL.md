@@ -665,7 +665,12 @@ for that size).
 **Extras** (all opt-in, `state.video`): `fade`/`fadeSec`: `fadeFactor(o,
 recT, songT, dur)` darkens the frame and drives a GainNode inserted between
 the song and the MediaStreamDestination (`captureAudio().gain`). `title`,
-`titleText`, `artistText`, `titlePos`, `titleHold` and `logo`, `logoImage`
+`titleText`, `artistText`, `titlePos`, `titleHold`; per line
+`titleFont`/`artistFont` (a `TITLE_FONTS` key: a CSS family with fallbacks;
+`custom` uses `titleFontName`/`artistFontName`, cleaned to letters, digits,
+space, `_` and `-` by `fontFamily()`), `titleSize`/`artistSize` (30–300 % of
+6 % / 3.6 % of the frame height) and `titleColor`/`artistColor` (`#rrggbb`);
+and `logo`, `logoImage`
 (a backgrounds-folder picture), `logoCorner`, `logoSize`, `logoOpacity`:
 drawn by `drawOverlays()` on the finished frame (and on the node as a preview
 while the Save-as-video section is open). `mbps: 0` = `videoMbps()`, YouTube's

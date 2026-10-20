@@ -48,6 +48,36 @@ export const TITLE_POSITIONS = ["bottom-left", "bottom-center", "top-left", "cen
 export const LOGO_CORNERS = ["bottom-right", "top-right", "top-left", "bottom-left"];
 export const SAVE_TO = ["download", "output", "both"];
 
+/**
+ * Fonts for the title and artist. Each has fallbacks, because the font has to
+ * be installed on the computer running the browser: Windows, macOS and Linux
+ * each have a different set. "custom" uses any installed font typed by name.
+ */
+export const TITLE_FONTS = {
+    sans:      { label: "Sans (default)", css: '"Segoe UI", "Helvetica Neue", Arial, "Liberation Sans", sans-serif' },
+    arial:     { label: "Arial", css: 'Arial, "Liberation Sans", Helvetica, sans-serif' },
+    verdana:   { label: "Verdana", css: 'Verdana, "DejaVu Sans", sans-serif' },
+    trebuchet: { label: "Trebuchet", css: '"Trebuchet MS", "Lucida Grande", sans-serif' },
+    heavy:     { label: "Arial Black", css: '"Arial Black", "Arial Bold", Gadget, sans-serif', weight: 900 },
+    impact:    { label: "Impact", css: 'Impact, Haettenschweiler, "Arial Narrow Bold", "DejaVu Sans Condensed", sans-serif' },
+    serif:     { label: "Georgia", css: 'Georgia, "DejaVu Serif", serif' },
+    times:     { label: "Times", css: '"Times New Roman", Times, "Liberation Serif", serif' },
+    palatino:  { label: "Palatino", css: '"Palatino Linotype", Palatino, "Book Antiqua", "URW Palladio L", serif' },
+    mono:      { label: "Typewriter", css: '"Courier New", Courier, "Liberation Mono", monospace' },
+    script:    { label: "Script", css: '"Brush Script MT", "Segoe Script", "URW Chancery L", cursive' },
+    comic:     { label: "Comic", css: '"Comic Sans MS", "Comic Neue", cursive' },
+    custom:    { label: "Other (type a name)", css: "" },
+};
+
+/** CSS font-family for a font key (and the typed name, for "custom"). */
+export function fontFamily(key, customName) {
+    if (key === "custom") {
+        const name = String(customName || "").replace(/[^\p{L}\p{N} _-]/gu, "").trim();
+        return name ? `"${name}", ${TITLE_FONTS.sans.css}` : TITLE_FONTS.sans.css;
+    }
+    return (TITLE_FONTS[key] || TITLE_FONTS.sans).css;
+}
+
 export const DEFAULT_VIDEO = Object.freeze({
     size: "1080p",
     fps: 30,
@@ -58,6 +88,8 @@ export const DEFAULT_VIDEO = Object.freeze({
     offline: false,          // render faster than real time (WebM)
     fade: false, fadeSec: 2,
     title: false, titleText: "", artistText: "", titlePos: "bottom-left", titleHold: 8,
+    titleFont: "sans", titleFontName: "", titleSize: 100, titleColor: "#ffffff",
+    artistFont: "sans", artistFontName: "", artistSize: 100, artistColor: "#dbdbdb",
     logo: false, logoImage: "", logoCorner: "bottom-right", logoSize: 12, logoOpacity: 0.8,
     saveTo: "download",
 });
@@ -80,6 +112,12 @@ export function normaliseVideo(v) {
     if (str(v.artistText) !== null) o.artistText = str(v.artistText);
     if (TITLE_POSITIONS.includes(v.titlePos)) o.titlePos = v.titlePos;
     if (num(v.titleHold, 0, 600) !== null) o.titleHold = num(v.titleHold, 0, 600);
+    for (const who of ["title", "artist"]) {
+        if (TITLE_FONTS[v[who + "Font"]]) o[who + "Font"] = v[who + "Font"];
+        if (str(v[who + "FontName"], 80) !== null) o[who + "FontName"] = str(v[who + "FontName"], 80);
+        if (num(v[who + "Size"], 30, 300) !== null) o[who + "Size"] = num(v[who + "Size"], 30, 300);
+        if (typeof v[who + "Color"] === "string" && /^#[0-9a-f]{6}$/i.test(v[who + "Color"])) o[who + "Color"] = v[who + "Color"].toLowerCase();
+    }
     if (str(v.logoImage, 255) !== null) o.logoImage = str(v.logoImage, 255);
     if (LOGO_CORNERS.includes(v.logoCorner)) o.logoCorner = v.logoCorner;
     if (num(v.logoSize, 3, 40) !== null) o.logoSize = num(v.logoSize, 3, 40);
@@ -161,26 +199,34 @@ export function drawOverlays(ctx, x, y, w, h, o, s) {
         const a = titleAlpha(o, s.recT ?? 1);
         const title = titleText(o, s.songName), artist = (o.artistText || "").trim();
         if (a > 0.004 && (title || artist)) {
-            const ts = Math.max(10, Math.round(h * 0.06)), as = Math.max(8, Math.round(h * 0.036));
-            const font = '"Segoe UI", "Helvetica Neue", Arial, sans-serif';
+            // Sizes are % of the default (6 % / 3.6 % of the frame height), so
+            // a setting looks the same at 720p and at 4K.
+            const ts = Math.max(6, Math.round(h * 0.06 * (o.titleSize ?? 100) / 100));
+            const as = Math.max(6, Math.round(h * 0.036 * (o.artistSize ?? 100) / 100));
+            const tf = TITLE_FONTS[o.titleFont] || TITLE_FONTS.sans, af = TITLE_FONTS[o.artistFont] || TITLE_FONTS.sans;
+            const gap = Math.max(as * 1.35, ts * 0.25 + as);
             const centre = o.titlePos === "bottom-center" || o.titlePos === "center";
             const top = o.titlePos === "top-left";
-            const block = (title ? ts : 0) + (artist ? as * 1.35 : 0);
-            let ty = top ? y + m + ts : o.titlePos === "center" ? y + h / 2 - block / 2 + ts : y + h - m - (artist ? as * 1.35 : 0);
+            const block = (title ? ts : 0) + (artist ? gap : 0);
+            let ty = top ? y + m + ts : o.titlePos === "center" ? y + h / 2 - block / 2 + ts : y + h - m - (artist ? gap : 0);
+            if (!title) ty = top ? y + m + as : o.titlePos === "center" ? y + h / 2 + as * 0.35 : y + h - m;   // artist only
             const tx = centre ? x + w / 2 : x + m;
             ctx.save();
             ctx.globalAlpha = a;
             ctx.textAlign = centre ? "center" : "left";
             ctx.textBaseline = "alphabetic";
             ctx.shadowColor = "rgba(0,0,0,0.75)";
-            ctx.shadowBlur = Math.round(ts * 0.35);
-            ctx.shadowOffsetY = Math.round(ts * 0.06);
-            ctx.fillStyle = "#ffffff";
-            if (title) { ctx.font = `700 ${ts}px ${font}`; ctx.fillText(title, tx, ty, w - 2 * m); }
+            ctx.shadowBlur = Math.round(Math.max(ts, as) * 0.35);
+            ctx.shadowOffsetY = Math.round(Math.max(ts, as) * 0.06);
+            if (title) {
+                ctx.font = `${tf.weight || 700} ${ts}px ${fontFamily(o.titleFont, o.titleFontName)}`;
+                ctx.fillStyle = o.titleColor || "#ffffff";
+                ctx.fillText(title, tx, ty, w - 2 * m);
+            }
             if (artist) {
-                ctx.font = `500 ${as}px ${font}`;
-                ctx.fillStyle = "rgba(255,255,255,0.86)";
-                ctx.fillText(artist, tx, ty + (title ? as * 1.35 : 0), w - 2 * m);
+                ctx.font = `${af.weight || 500} ${as}px ${fontFamily(o.artistFont, o.artistFontName)}`;
+                ctx.fillStyle = o.artistColor || "#dbdbdb";
+                ctx.fillText(artist, tx, title ? ty + gap : ty, w - 2 * m);
             }
             ctx.restore();
         }

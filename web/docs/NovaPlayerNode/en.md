@@ -202,7 +202,7 @@ the song pauses the recording, **■ Stop & save** saves early, **Discard**
 throws it away. Keep the tab visible while recording. MP4 in Chrome, Edge and
 the desktop app; WebM in Firefox.
 
-Optional (toggles): fade in/out; title + artist overlay; logo from the
+Optional (toggles): fade in/out; title + artist overlay (font, size and colour per line); logo from the
 backgrounds folder; 4K; Quality "YouTube" (recommended bit rate); Save to
 Downloads / ComfyUI output (`output/nova_player/videos/`) / both; **Render
 faster than real time** (whole song, every frame, WebM, needs WebCodecs).

@@ -68,7 +68,27 @@ const R0 = await p.evaluate(async () => {
            fixed: ve.videoMbps({ mbps: 24, fps: 30 }, 1920, 1080), tr, bl,
            hold: [ve.titleAlpha({ titleHold: 5 }, 0.4), ve.titleAlpha({ titleHold: 5 }, 3), ve.titleAlpha({ titleHold: 5 }, 7)],
            fade: [ve.fadeFactor({ fade: true, fadeSec: 2 }, 0, 0, 60), ve.fadeFactor({ fade: true, fadeSec: 2 }, 30, 30, 60), ve.fadeFactor({ fade: true, fadeSec: 2 }, 59, 59, 60), ve.fadeFactor({ fade: false }, 0, 0, 60)],
-           name: ve.titleText({ titleText: "" }, "songs/My_Great Song.wav") };
+           name: ve.titleText({ titleText: "" }, "songs/My_Great Song.wav"),
+           style: (() => {
+             // Title colour, size and font: count reddish / bluish pixels of a
+             // red title and a blue artist line on black.
+             const draw = extra => {
+               const c2 = document.createElement("canvas"); c2.width = 640; c2.height = 360;
+               const g = c2.getContext("2d", { willReadFrequently: true });
+               g.fillStyle = "#000"; g.fillRect(0, 0, 640, 360);
+               ve.drawOverlays(g, 0, 0, 640, 360, { ...ve.DEFAULT_VIDEO, title: true, titleText: "Money for nothing", artistText: "Joe", titleHold: 0,
+                                                     titleColor: "#ff0000", artistColor: "#0000ff", ...extra }, { recT: 5 });
+               const d = g.getImageData(0, 0, 640, 360).data;
+               let red = 0, blue = 0;
+               for (let i = 0; i < d.length; i += 4) { if (d[i] > 150 && d[i + 2] < 60) red++; if (d[i + 2] > 150 && d[i] < 60) blue++; }
+               return { red, blue };
+             };
+             const n = ve.normaliseVideo({ titleFont: "impact", titleSize: 999, titleColor: "#FFAA00", artistFont: "bogus", artistSize: 10, artistColor: "red", artistFontName: "x".repeat(200) });
+             return { base: draw({}), big: draw({ titleSize: 200, artistSize: 200 }), serif: draw({ titleFont: "times" }),
+                      n, defaults: [ve.DEFAULT_VIDEO.titleColor, ve.DEFAULT_VIDEO.titleSize, ve.DEFAULT_VIDEO.titleFont],
+                      custom: ve.fontFamily("custom", 'Bebas Neue"; color:red'), customEmpty: ve.fontFamily("custom", ""),
+                      fonts: Object.keys(ve.TITLE_FONTS).length };
+           })() };
 });
 
 const R1 = await p.evaluate(async () => {
@@ -157,6 +177,14 @@ ck("a fixed quality is used as set", R0.fixed === 24);
 ck("logo: drawn in the chosen corner only", R0.tr[0] > 200 && R0.bl[0] < 20, `top-right ${R0.tr} bottom-left ${R0.bl}`);
 ck("title: fades in, holds, fades out", R0.hold[0] < 1 && R0.hold[1] === 1 && R0.hold[2] === 0, JSON.stringify(R0.hold));
 ck("fade: 0 at the start, 1 in the middle, down near the end, 1 when off", JSON.stringify(R0.fade) === JSON.stringify([0, 1, 0.5, 1]), JSON.stringify(R0.fade));
+ck("title style: defaults white, 100 %, sans", JSON.stringify(R0.style.defaults) === JSON.stringify(["#ffffff", 100, "sans"]), JSON.stringify(R0.style.defaults));
+ck("title style: options kept in range (font, size 30–300 %, #rrggbb colour)", R0.style.n.titleFont === "impact" && R0.style.n.titleSize === 300 && R0.style.n.titleColor === "#ffaa00"
+   && R0.style.n.artistFont === "sans" && R0.style.n.artistSize === 30 && R0.style.n.artistColor === "#dbdbdb" && R0.style.n.artistFontName.length === 80, JSON.stringify(R0.style.n).slice(0, 200));
+ck("title style: the title and artist are drawn in their own colours", R0.style.base.red > 200 && R0.style.base.blue > 30, JSON.stringify(R0.style.base));
+ck("title style: 200 % size draws much bigger text", R0.style.big.red > R0.style.base.red * 2.5 && R0.style.big.blue > R0.style.base.blue * 2.5, `${JSON.stringify(R0.style.base)} → ${JSON.stringify(R0.style.big)}`);
+ck("title style: a different font changes the text", Math.abs(R0.style.serif.red - R0.style.base.red) > 50, `${R0.style.base.red} vs ${R0.style.serif.red}`);
+ck("title style: a typed font name is cleaned and falls back to sans", R0.style.custom.startsWith('"Bebas Neue colorred", ') && !R0.style.custom.includes(";") && R0.style.customEmpty.includes("sans-serif"), R0.style.custom);
+ck("title style: a dozen fonts plus Other", R0.style.fonts >= 12, String(R0.style.fonts));
 ck("title defaults to the song's file name", R0.name === "My Great Song", R0.name);
 ck("this browser can render offline (WebCodecs)", R1.supported === true);
 ck("the offline render finished", R1.res.ok, R1.res.message);
