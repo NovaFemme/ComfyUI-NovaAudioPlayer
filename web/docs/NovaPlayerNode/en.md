@@ -180,7 +180,9 @@ For an animation, put numbered frames in a sub-folder
 (`backgrounds/<name>/00001.png`, `00002.png` …), set **Source** to
 **Sequence** and pick the folder. Frames follow the song at **Playback fps**
 (frame = song time × fps); **Loop the sequence** wraps, off holds the last
-frame. The drawer shows how long the frames last at that speed.
+frame. **Speed follows music (±%)** lets the frame rate rise and fall with
+the bass and loudness, by at most that much. The drawer shows how long the
+frames last at that speed.
 
 Effects, separate from the view in front: fit, darken, blur, saturation,
 vignette, **bass zoom pulse** and its sensitivity, beat flash, bass shake

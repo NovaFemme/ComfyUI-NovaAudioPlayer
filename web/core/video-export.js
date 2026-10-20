@@ -172,7 +172,16 @@ export class VideoRecording {
         });
     }
 
+    /**
+     * Arm the recording. The MediaRecorder itself starts on the first real
+     * frame (pushFrame): started here, it captured the empty black canvas as
+     * the file's first frame — and YouTube may pick that as the thumbnail.
+     */
     start() {
+        this.state = "armed";
+    }
+
+    _begin() {
         // Chunks every second: a crash loses at most the last second, and
         // memory is not one ever-growing buffer.
         this.rec.start(1000);
@@ -199,10 +208,18 @@ export class VideoRecording {
      * Returns false when skipped (too soon), so the caller can skip drawing too.
      */
     due(now = performance.now()) {
+        if (this.state === "armed") return true;
+        if (this.state === "warming") return now - this._lastFrame >= 1000 / this.fps - 4;
         return this.state === "recording" && now - this._lastFrame >= 1000 / this.fps - 4;
     }
 
     pushFrame(now = performance.now()) {
+        // Two steps: the first real frame goes to the track before the
+        // recorder starts ("warming"), and the recorder starts on the next.
+        // Started on the very first one, Chromium still wrote a black frame
+        // first: the track had no picture yet when encoding began.
+        if (this.state === "warming") this._begin();
+        else if (this.state === "armed") this.state = "warming";
         this._lastFrame = Math.max(this._lastFrame + 1000 / this.fps, now - 1000 / this.fps);
         if (this._lastFrame > now) this._lastFrame = now;
         try { this._track?.requestFrame?.(); } catch { /* track ended */ }
@@ -219,6 +236,7 @@ export class VideoRecording {
     /** Finish the file. Resolves with the Blob. */
     stop() {
         if (this.state === "stopping" || this.state === "done") return this._done;
+        if (this.state === "armed" || this.state === "warming") { this.state = "done"; this.cancel(); return Promise.resolve(new Blob([], { type: this.mime.split(";")[0] })); }
         this.state = "stopping";
         try { if (this.rec.state !== "inactive") this.rec.stop(); } catch { /* inactive */ }
         for (const t of this.stream.getVideoTracks()) t.stop();

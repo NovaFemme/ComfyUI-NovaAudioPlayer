@@ -1337,7 +1337,7 @@ export function createSettingsPanel(ctl) {
         const info = el("div", "nova-row__wide nova-seq__dim nova-bg__seqinfo", "");
         seq.row.appendChild(info);
         seqBox.appendChild(seq.row);
-        for (const k of ["bgFps", "bgLoop"]) if (has(k)) seqBox.appendChild(paramRow(id, k, spec(k)));
+        for (const k of ["bgFps", "bgFpsReact", "bgLoop"]) if (has(k)) seqBox.appendChild(paramRow(id, k, spec(k)));
         g.appendChild(seqBox);
         const fillFolders = () => fillSelect(seq.pick, folders, ctl.getParam(id, "bgFolder") || "",
             "No sequence folders yet", "— choose a folder —", it => `${it.name} (${it.frames} frames)`);
@@ -1367,7 +1367,7 @@ export function createSettingsPanel(ctl) {
 
         // -- effects --------------------------------------------------------
         const effects = el("div", "nova-bg__effects");
-        const placed = new Set(["bgEnabled", "bgSource", "bgImage", "bgFolder", "bgFps", "bgLoop"]);
+        const placed = new Set(["bgEnabled", "bgSource", "bgImage", "bgFolder", "bgFps", "bgFpsReact", "bgLoop"]);
         for (const [key, sp] of Object.entries(schema)) {
             if (sp.section !== "background" || placed.has(key)) continue;
             effects.appendChild(paramRow(id, key, sp));
@@ -1404,7 +1404,10 @@ export function createSettingsPanel(ctl) {
             if (count) {
                 const sec = count / fps;
                 const len = sec >= 60 ? `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, "0")} min` : `${sec.toFixed(1)} s`;
-                info.textContent = `${count} frames · ${len} at ${fps} frames/s · then ${ctl.getParam(id, "bgLoop") === false ? "holds the last frame" : "loops"}`;
+                const react = Number(ctl.getParam(id, "bgFpsReact")) || 0;
+                info.textContent = `${count} frames · ${len} at ${fps} frames/s`
+                    + (react ? ` (±${react}% with the music)` : "")
+                    + ` · then ${ctl.getParam(id, "bgLoop") === false ? "holds the last frame" : "loops"}`;
             }
         };
         syncers.push(sync);

@@ -50,6 +50,7 @@ export const BACKDROP_PARAMS = {
     bgFolder:   { type: "folder", default: "",    label: "Sequence folder", section: S },
     bgFps:      { type: "range", min: 1, max: 60, step: 1, default: 24, label: "Playback fps", section: S },
     bgLoop:     { type: "toggle", default: true, label: "Loop the sequence", section: S },
+    bgFpsReact: { type: "range", min: 0, max: 60, step: 1, default: 0, label: "Speed follows music (±%)", section: S },
     bgFit:      { type: "select", default: "cover", label: "Fit", section: S,
                   options: [{ value: "cover", label: "Fill (crop)" },
                             { value: "contain", label: "Whole image" },
@@ -231,7 +232,32 @@ function sequenceImage(store, p, sig, onReady, decodeW, songTime) {
     const fps = Math.max(1, Math.min(60, p.bgFps || 24));
     const loop = p.bgLoop !== false;
     const n = frames.length;
-    const at = frameIndex(songTime, fps, n, loop);
+    // "Speed follows music": the frame position is accumulated, so the rate
+    // can change smoothly — faster when the bass and the level are up, slower
+    // in quiet parts, never more than ±bgFpsReact % from the set rate. The
+    // position is advanced by the SONG's progress, so pausing still holds it;
+    // a seek puts it back on time × fps.
+    const react = Math.max(0, Math.min(60, p.bgFpsReact || 0)) / 100;
+    let pos = songTime * fps;
+    if (react > 0) {
+        const d = store.bdPosT === undefined ? null : songTime - store.bdPosT;
+        store.bdPosT = songTime;
+        if (d === null || d < -0.25 || d > 1 || store.bdPos === undefined) store.bdPos = pos;
+        else if (d > 0) {
+            // Relative to the song's own recent average (~8 s), so a loud
+            // track does not just run fast all the way through: over a song
+            // the rate averages out near the set fps, and the build-ups and
+            // drops are what speed it up and slow it down.
+            const drive = Math.max(-1, Math.min(1, ((store.bdDrive ?? 0) - (store.bdDriveAvg ?? store.bdDrive ?? 0)) * 3));
+            store.bdRate = 1 + react * drive;
+            store.bdPos += d * fps * store.bdRate;
+        }
+        pos = store.bdPos;
+    } else {
+        store.bdPos = store.bdPosT = undefined;
+        store.bdRate = 1;
+    }
+    const at = n > 0 ? (loop ? Math.floor(pos + 1e-6) % n : Math.min(Math.floor(pos + 1e-6), n - 1)) : -1;
     store.bdSeqIndex = at;
     if (at < 0) return null;
 
@@ -429,6 +455,27 @@ function baked(store, img, w, h, fit, blur, sat, dpr) {
  * @param gfx    the renderer's gfx (ctx, params, store, now, dpr)
  * @param onReady called when an image finishes loading, to request a redraw
  */
+/**
+ * Load what the background needs for its first frame at `songTime`, so a
+ * recording does not open on black while the first image or sequence frame
+ * is still arriving. Resolves true when ready (or nothing to load), false on
+ * timeout. `w`, `h`: the size it will be drawn at, in pixels.
+ */
+export async function primeBackdrop(params, w, h, songTime = 0, timeoutMs = 4000) {
+    if (!params || params.bgEnabled !== true) return true;
+    if (params.bgSource === "sequence" ? !params.bgFolder : !params.bgImage) return true;
+    const c = document.createElement("canvas"); c.width = 2; c.height = 2;
+    const gfx = { ctx: c.getContext("2d"), params, store: {}, now: performance.now(), dpr: 1 };
+    const sig = { currentTime: songTime, playing: false, levelL: 0, levelR: 0 };
+    const t0 = performance.now();
+    while (performance.now() - t0 < timeoutMs) {
+        gfx.now = performance.now();
+        if (drawBackdrop(gfx, { x: 0, y: 0, w, h }, sig)) return true;
+        await new Promise(r => setTimeout(r, 40));
+    }
+    return false;
+}
+
 export function drawBackdrop(gfx, rect, sig, onReady) {
     const { ctx, params: p, store } = gfx;
     if (!p || p.bgEnabled !== true) return false;
@@ -468,6 +515,12 @@ export function drawBackdrop(gfx, rect, sig, onReady) {
                       Math.max(0, p.bgBlur || 0), p.bgSaturate ?? 1, gfx.dpr);
 
     const bass = follow(store, sig, dt, p.bgBassGain ?? 1.5);
+    // How hard the music is pushing, 0..1: bass envelope and overall level,
+    // smoothed over about half a second. Drives "Speed follows music".
+    const lvl = Math.max(sig.levelL ?? 0, sig.levelR ?? 0);
+    const push = Math.min(1, 0.65 * Math.min(1, bass) + 0.35 * lvl);
+    store.bdDrive = (store.bdDrive ?? push) + (push - (store.bdDrive ?? push)) * (dt > 0 ? 1 - Math.pow(0.5, dt / 0.35) : 0);
+    store.bdDriveAvg = (store.bdDriveAvg ?? push) + (push - (store.bdDriveAvg ?? push)) * (dt > 0 ? 1 - Math.pow(0.5, dt / 8) : 0);
     const t = now / 1000;
 
     // Motion, all accumulated from dt so a speed change never jumps.

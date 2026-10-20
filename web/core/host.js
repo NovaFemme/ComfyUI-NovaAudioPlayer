@@ -34,7 +34,7 @@ import {
     getRenderer, nextRendererId, RENDERER_IDS, defaultParams, paramSchema, supportsSequences,
     supportsBackdrop,
 } from "../renderers/registry.js";
-import { drawBackdrop, listBackgrounds, imageState, forgetImages, folderState, forgetSequences, getFrameList } from "./backdrop.js";
+import { drawBackdrop, primeBackdrop, listBackgrounds, imageState, forgetImages, folderState, forgetSequences, getFrameList } from "./backdrop.js";
 import {
     SequencePlayer, SequenceRecorder, cleanName, deleteSequence, listSequences,
     loadSequence, saveSequence,
@@ -405,6 +405,14 @@ export class PlayerHost {
         const { w, h } = videoSize(opts.size, L.totalW, L.wfH);
         this._videoStarting = true;
         try {
+            // The background's first frame loaded before anything starts, or
+            // the file opens on a black frame (YouTube may pick it as the
+            // thumbnail). Bounded: a missing image does not block recording.
+            if (getRenderer(this.state.viewMode).backdrop === true) {
+                this._syncPanelSoon();
+                await primeBackdrop(this.paramsFor(this.state.viewMode), w, h,
+                                    opts.fromStart ? 0 : this.engine.currentTime);
+            }
             if (opts.fromStart) this.engine.seekTo(0);
             // Playing first: an idle node only builds its audio graph once the
             // intro starts, and a suspended context gives a silent track.
@@ -415,7 +423,6 @@ export class PlayerHost {
             this._video = { rec, audio, view: this.state.viewMode, opts, lastT: this.engine.currentTime,
                             store: new Map(), sig: "" };
             rec.start();
-            if (!this.engine.playing) rec.pause();
         } catch (e) {
             this._video = null;
             return { ok: false, message: `Could not start: ${e.message || e}` };
@@ -489,7 +496,9 @@ export class PlayerHost {
         }
         v.lastT = t;
         if (this.engine.playing) v.rec.resume(); else v.rec.pause();
-        if (v.rec.state !== "recording") return;
+        // "armed": waiting for the first real frame to start the file with.
+        const live = v.rec.state === "recording" || ((v.rec.state === "armed" || v.rec.state === "warming") && this.engine.playing);
+        if (!live) return;
         // Draw (and encode) at the file's frame rate, not the screen's.
         const nowMs = performance.now();
         if (!v.rec.due(nowMs)) return;

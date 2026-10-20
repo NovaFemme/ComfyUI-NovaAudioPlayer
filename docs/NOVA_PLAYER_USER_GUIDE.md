@@ -427,7 +427,13 @@ that play like a flip-book, in step with the song.
 3. In **Halo · Background**, press **↻**, set **Source** to **Sequence** and
    pick your folder. The list shows how many frames it has.
 4. Set **Playback fps**: how many frames play per second of song.
-5. **Loop the sequence** on: when the frames run out, it starts again. Off: it
+5. **Speed follows music (±%)**: lets the animation speed up when the song
+   gets more intense (bass and loudness) and slow down when it calms, by at
+   most the percentage you set. 0 keeps a steady speed. It compares the music
+   with the song's own last few seconds, so a loud song doesn't simply run
+   fast throughout: build-ups and drops are what change the speed. 10–25 % is
+   subtle; 40–60 % is dramatic.
+6. **Loop the sequence** on: when the frames run out, it starts again. Off: it
    stays on the last frame.
 
 Under the folder the drawer tells you how long your frames last, for example

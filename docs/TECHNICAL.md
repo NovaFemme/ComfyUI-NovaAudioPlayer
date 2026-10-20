@@ -577,7 +577,16 @@ The first version cached up to 96 full-size `Image`s (≈ 800 MB of decoded
 up to 3 s behind or ahead. On a user's machine at a high fps it fell further
 and further behind and jumped between scenes; and the idle demo's throttled
 ticks reset `sig.currentTime` to 0 on most frames, flicking the background
-back to its first frames. `dev/tests/seqstreamtest.mjs` covers both. Frame URLs carry a `?v=` that ↻ changes, and the route
+back to its first frames. `dev/tests/seqstreamtest.mjs` covers both.
+
+**Speed follows music** (`bgFpsReact`, 0–60 %): the frame position is then
+accumulated instead of computed — `pos += Δsong × fps × (1 + react × drive)`,
+where Δsong is the song clock's progress (so pause holds; a jump of more than
+1 s or backwards resets `pos = time × fps`) and `drive` ∈ [−1, 1] is
+`3 × (push − avg)`: `push` = 0.65 × bass envelope + 0.35 × level, smoothed
+over 0.35 s, `avg` its 8 s average. Relative to the song's recent level, so
+over a whole song the rate averages near the set fps. `store.bdRate` holds the
+current factor. `dev/tests/bgspeedtest.mjs`. Frame URLs carry a `?v=` that ↻ changes, and the route
 sends `max-age=600`, so replaced files are refetched only on ↻. Each new frame
 rebakes the blur/saturation copy, so blur on a sequence costs one filtered
 `drawImage` per frame. The drawer shows `N frames · length at fps · then
@@ -619,6 +628,13 @@ node's visualisation height clamped to 240–1080, `ctx.setTransform(k)` with
 `k = fileH / logical`, `gfx.dpr = k`. So text and line widths keep their
 relation to the picture, only sharper. The surface colour fills the frame
 first. Only the visualisation is drawn: no chrome, bench strip or drawer.
+
+**First frame.** Before playback starts, `primeBackdrop()` loads the
+background's first image or sequence frame at the file's size (≤ 4 s), and
+the `MediaRecorder` starts only after the first real frame has been handed to
+the track (`armed` → `warming` → `recording`). Started earlier, the file
+opened on the empty canvas: one black frame, which YouTube can pick as a
+thumbnail.
 
 **Ending.** The recording stops and saves when the media element reports
 `ended`, or — with loop on — when `currentTime` jumps back by more than 0.5 s
