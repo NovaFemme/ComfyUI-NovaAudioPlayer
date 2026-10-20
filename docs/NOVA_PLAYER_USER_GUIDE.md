@@ -443,8 +443,10 @@ Good to know:
   zoom pulse and blur.
 - **Smooth playback:** frames are loaded a moment ahead as the song plays.
   JPG or WebP frames about the size of your player load fastest. Very large
-  PNGs at a high fps may skip frames; the picture never goes blank, it just
-  holds the last frame that arrived.
+  PNGs at a high fps may skip frames; the picture never goes blank, never
+  jumps back, it just holds the last frame that arrived.
+- **No song loaded?** On a node without audio (the demo), the sequence plays
+  on its own smooth clock from start to end. With a song it follows the song.
 
 ### The effects
 

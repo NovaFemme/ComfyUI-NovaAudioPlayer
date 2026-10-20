@@ -558,13 +558,26 @@ the song: `frameIndex(sig.currentTime, bgFps, count, bgLoop)` = ⌊t × fps⌋,
 wrapped when `bgLoop` is on, else clamped to the last frame. Paused holds,
 seeking jumps. Frames are names that are only digits plus an image extension,
 ordered numerically (gaps allowed). The folder's frame list is fetched once
-per page (`getFrameList`); frames stream through one page-wide LRU of
-`FRAME_CACHE` (96) decoded images: each draw requests the frame window
-`[at-1, at+ahead]` (ahead = 1.5 s of frames, 6–48), and evicts everything else
-over the cap (setting `src = ""` cancels pending loads). If the exact frame is
-not decoded yet, the newest decoded frame before it is drawn, then the first
-decoded one after it, then whatever was last on screen — frames drop, the
-picture never blinks. Frame URLs carry a `?v=` that ↻ changes, and the route
+per page (`getFrameList`). Frames are fetched and decoded with
+`createImageBitmap` (scaled down only when the view is under 1280 px wide), at
+most 6 at once, into one page-wide cache capped at `FRAME_CACHE` (96) frames
+and 320 MB decoded; a bitmap is `close()`d when evicted, frames idle for
+1.5 s are dropped, and a load the playhead has passed is aborted. Loads are
+aimed at where the playhead will be when they finish (running load time ×
+fps, up to 0.75 s ahead), so a machine that cannot decode every frame shows
+evenly spaced frames on time instead of every frame late. What is drawn: the
+exact frame, else the newest decoded frame before it but never older than the
+one on screen, else the frame on screen — never a frame from ahead, never a
+step back (a seek or loop wrap resets that). On an idle node (`sig.demo`, the
+synthetic demo) the sequence runs on its own smooth clock: the demo's playhead
+is made up, repeats every 18 s and ticks at 15 Hz.
+
+The first version cached up to 96 full-size `Image`s (≈ 800 MB of decoded
+1080p), requested every frame of a 1.5 s window at once and fell back to frames
+up to 3 s behind or ahead. On a user's machine at a high fps it fell further
+and further behind and jumped between scenes; and the idle demo's throttled
+ticks reset `sig.currentTime` to 0 on most frames, flicking the background
+back to its first frames. `dev/tests/seqstreamtest.mjs` covers both. Frame URLs carry a `?v=` that ↻ changes, and the route
 sends `max-age=600`, so replaced files are refetched only on ↻. Each new frame
 rebakes the blur/saturation copy, so blur on a sequence costs one filtered
 `drawImage` per frame. The drawer shows `N frames · length at fps · then

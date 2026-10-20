@@ -201,7 +201,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 socketserver.TCPServer.allow_reuse_address = True
 
-with socketserver.TCPServer((args.host, args.port), Handler) as httpd:
+# Threaded, like ComfyUI's aiohttp server: background frame streaming makes many
+# requests at once, and a one-at-a-time server made playback lag here only.
+socketserver.ThreadingTCPServer.allow_reuse_address = True
+socketserver.ThreadingTCPServer.daemon_threads = True
+with socketserver.ThreadingTCPServer((args.host, args.port), Handler) as httpd:
     print(f"Nova Player dev server — serving {ROOT}")
     print(f"  http://{args.host}:{args.port}/dev/harness.html")
     print("  Ctrl-C to stop")

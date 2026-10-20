@@ -113,8 +113,8 @@ export function forgetImages() { IMAGES.clear(); }
 // ---------------------------------------------------------------------------
 
 const FOLDERS = new Map();         // folder -> { state, frames: [names], message? }
-const FRAMES = new Map();          // url -> { img, state, used }  (insertion = LRU order)
-/** Decoded frames kept at once, across every player on the page. */
+const FRAMES = new Map();          // "url|width" -> { state, bmp, bytes, used, ctrl }  (insertion = LRU order)
+/** Most frames kept at once, across every player on the page (also capped by BUDGET bytes). */
 export const FRAME_CACHE = 96;
 let bust = Date.now().toString(36); // changes on ↻, so replaced frames are refetched
 
@@ -154,35 +154,52 @@ export function folderState(folder) {
     return e ? { state: e.state, frames: e.frames.length, message: e.message || "" } : { state: "none", frames: 0 };
 }
 
-function touchFrame(url, onReady) {
-    let e = FRAMES.get(url);
-    if (e) { FRAMES.delete(url); FRAMES.set(url, e); return e; }   // most recent last
-    const img = new Image();
-    img.decoding = "async";
-    e = { img, state: "loading" };
-    FRAMES.set(url, e);
-    img.onload = () => {
-        // decode() off the main thread where supported, so the draw never stalls.
-        const fin = () => { e.state = "ready"; if (onReady) try { onReady(); } catch { /* closed */ } };
-        if (img.decode) img.decode().then(fin, fin); else fin();
-    };
-    img.onerror = () => { e.state = "error"; };
-    img.src = url;
+// Frames are fetched and decoded with createImageBitmap, already scaled to
+// about the size they are shown at: a 1920×1080 PNG costs 8 MB decoded, and a
+// cache of full-size Image elements let the browser drop and lazily re-decode
+// them on the main thread mid-draw — on a real machine that stalled playback
+// for seconds and showed whatever old frame was still around.
+const MAX_INFLIGHT = 6;                 // parallel fetch+decode (a browser allows 6 per host)
+const BUDGET = 320 * 1024 * 1024;       // decoded bytes held, all players together
+const IDLE_MS = 1500;                   // a frame nobody asked for this long is dropped
+let inflight = 0;
+let held = 0;
+let avgLoadMs = 150;                    // running fetch+decode time, for aiming loads ahead
+
+function freeFrame(key, e) {
+    if (e.ctrl) { try { e.ctrl.abort(); } catch { /* done */ } }
+    if (e.bmp) { held -= e.bytes || 0; try { e.bmp.close(); } catch { /* closed */ } }
+    e.closed = true;
+    FRAMES.delete(key);
+}
+
+function loadFrame(key, url, w) {
+    const t0 = performance.now();
+    const e = { state: "loading", bmp: null, bytes: 0, used: t0, ctrl: null, waiter: null };
+    FRAMES.set(key, e);
+    inflight++;
+    e.ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    fetch(url, e.ctrl ? { signal: e.ctrl.signal } : undefined)
+        .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.blob(); })
+        // Scaled down only when shown much smaller than a typical frame: a
+        // resize costs extra decode time and a little sharpness, worth it
+        // only for the memory it saves on a small node.
+        .then(blob => createImageBitmap(blob, w && w < 1280 ? { resizeWidth: w, resizeQuality: "high" } : undefined))
+        .then(bmp => {
+            if (e.closed) { bmp.close(); return; }
+            e.bmp = bmp; e.state = "ready";
+            avgLoadMs += (performance.now() - t0 - avgLoadMs) * 0.2;
+            e.bytes = bmp.width * bmp.height * 4; held += e.bytes;
+            const f = e.waiter; e.waiter = null;
+            if (f) { try { f(); } catch { /* closed node */ } }
+        })
+        .catch(() => { if (!e.closed) e.state = "error"; })
+        .finally(() => { inflight--; e.ctrl = null; });
     return e;
 }
 
-function trimFrames(keep) {
-    for (const [url, e] of FRAMES) {
-        if (FRAMES.size <= FRAME_CACHE) break;
-        if (keep.has(url)) continue;
-        e.img.onload = e.img.onerror = null;
-        e.img.src = "";                 // cancel a pending load, release memory
-        FRAMES.delete(url);
-    }
-}
-
-/** An evicted frame has its src cleared; drawing it would throw. */
-const usable = img => !!img && img.complete && img.naturalWidth > 0;
+/** A frame's bitmap is gone once closed; drawing it would throw or draw nothing. */
+const usable = img => !!img && (img.naturalWidth > 0 || (typeof ImageBitmap !== "undefined" && img instanceof ImageBitmap && img.width > 0));
 
 /** Which frame the song is on, or -1 past the end of a sequence that does not loop. */
 export function frameIndex(songTime, fps, count, loop) {
@@ -193,55 +210,102 @@ export function frameIndex(songTime, fps, count, loop) {
 }
 
 /**
- * The image to show for this moment of the song: the exact frame if it is
- * decoded, else the newest decoded frame before it. Queues the frames ahead.
+ * The image to show for this moment of the song.
+ *
+ * - The exact frame when it is decoded. Otherwise the newest decoded frame
+ *   before it — but never an older one than is already on screen, and never
+ *   a frame from ahead: a late frame is held, the picture never steps back
+ *   or skips forward and then back. (The first version fell back to frames up
+ *   to 3 s behind or ahead, which on a slow load looked like the video
+ *   jumping between scenes.)
+ * - Loads run in order of need from the playhead, at most MAX_INFLIGHT at
+ *   once; a load the playhead has already passed is cancelled, so a slow
+ *   disk drops frames instead of falling further and further behind.
+ *
+ * @param decodeW  the width to decode frames at (≈ view width × dpr)
  */
-function sequenceImage(store, p, sig, onReady) {
+function sequenceImage(store, p, sig, onReady, decodeW, songTime) {
     const frames = getFrameList(p.bgFolder, onReady);
-    if (!frames) return usable(store.bdSeqImg) && store.bdSeqFolder === p.bgFolder ? store.bdSeqImg : null;
+    const keepShown = () => (store.bdSeqFolder === p.bgFolder && usable(store.bdSeqImg) ? store.bdSeqImg : null);
+    if (!frames) return keepShown();
     const fps = Math.max(1, Math.min(60, p.bgFps || 24));
     const loop = p.bgLoop !== false;
     const n = frames.length;
-    const at = frameIndex(sig.currentTime, fps, n, loop);
+    const at = frameIndex(songTime, fps, n, loop);
     store.bdSeqIndex = at;
     if (at < 0) return null;
 
-    // Look ahead ~1.5 s (at least 6, at most 48 frames) and one behind.
-    const ahead = Math.max(6, Math.min(48, Math.round(fps * 1.5)));
-    const keep = new Set();
-    let best = null;
-    for (let k = -1; k <= ahead; k++) {
-        let j = at + k;
-        if (j < 0) continue;
-        if (j >= n) { if (!loop) break; j %= n; }
-        const url = frameUrl(p.bgFolder, frames[j]);
-        keep.add(url);
-        // Request in order of need; the browser queues them.
-        // While playing the next frame comes anyway; paused (after a seek), ask
-        // for one redraw when the exact frame arrives.
-        const e = touchFrame(url, k === 0 && !sig.playing ? onReady : null);
-        if (k <= 0 && e.state === "ready") best = e.img;   // the exact frame wins (k = 0 is last)
+    const now = performance.now();
+    const ahead = Math.max(3, Math.min(20, Math.round(fps * 0.75)));
+    const keyOf = j => `${frameUrl(p.bgFolder, frames[j])}|${decodeW}`;
+    const wrap = j => (loop ? ((j % n) + n) % n : j);
+
+    // A seek (or a loop wrap, or another folder/size) resets "never step back".
+    const shown = store.bdSeqShown;
+    if (store.bdSeqFolder !== p.bgFolder || store.bdSeqW !== decodeW || shown === undefined ||
+        at < shown - 1 || at > shown + ahead * 3) {
+        store.bdSeqShown = undefined;
     }
-    if (!best) {
-        // Behind (slow disk, or just seeked): the newest decoded frame before
-        // the playhead, else the first decoded one ahead of it.
-        for (let k = 2; k <= ahead * 2 && !best; k++) {
-            let j = at - k;
-            if (j < 0) { if (!loop) break; j = ((j % n) + n) % n; }
-            const u = frameUrl(p.bgFolder, frames[j]), e = FRAMES.get(u);
-            if (e && e.state === "ready") { best = e.img; keep.add(u); }
-        }
-        for (let k = 1; k <= ahead && !best; k++) {
-            let j = at + k;
-            if (j >= n) { if (!loop) break; j %= n; }
-            const e = FRAMES.get(frameUrl(p.bgFolder, frames[j]));
-            if (e && e.state === "ready") best = e.img;
+
+    // Wanted: the frames from where the playhead will be when a load started
+    // now finishes (the running load time × fps) onward. A frame that would
+    // arrive after its moment is not fetched at all, so a machine that cannot
+    // decode every frame shows evenly spaced ones, on time, instead of every
+    // frame late. The playhead's own frame stays wanted if already on its way.
+    // A song that is not moving (paused, or just seeked and still buffering)
+    // needs the playhead's own frame, not frames it will never reach.
+    const moving = sig.playing !== false && store.bdSeqT !== undefined && songTime !== store.bdSeqT;
+    store.bdSeqT = songTime;
+    const lead = moving ? Math.min(ahead, Math.ceil((avgLoadMs * 1.25 / 1000) * fps)) : 0;
+    const wanted = new Set();
+    const exactKey = keyOf(at);
+    if (FRAMES.has(exactKey)) wanted.add(exactKey);
+    for (let k = lead; k <= lead + ahead; k++) {
+        const j = wrap(at + k);
+        if (j < 0 || j >= n) break;
+        const key = keyOf(j);
+        wanted.add(key);
+        let e = FRAMES.get(key);
+        if (e) { e.used = now; FRAMES.delete(key); FRAMES.set(key, e); }       // LRU: most recent last
+        else if (inflight < MAX_INFLIGHT) e = loadFrame(key, frameUrl(p.bgFolder, frames[j]), decodeW);
+        // Paused after a seek: one redraw when the exact frame arrives.
+        if (e && k === 0 && e.state === "loading" && !sig.playing) e.waiter = onReady;
+    }
+
+    // Pick: exact, else the newest decoded before it (not older than shown).
+    let best = null, bestIdx = -1;
+    const exact = FRAMES.get(keyOf(at));
+    if (exact && exact.state === "ready") { best = exact; bestIdx = at; }
+    else {
+        const floor = store.bdSeqShown ?? -Infinity;
+        for (let k = 1; k <= ahead * 2; k++) {
+            const j = at - k;
+            if (j < 0 || j <= floor) break;
+            const e = FRAMES.get(keyOf(j));
+            if (e && e.state === "ready") { best = e; bestIdx = j; break; }
         }
     }
-    trimFrames(keep);
-    if (best) { store.bdSeqImg = best; store.bdSeqFolder = p.bgFolder; return best; }
-    // Not ready yet: keep what was on screen (same folder), so it never blinks.
-    return usable(store.bdSeqImg) && store.bdSeqFolder === p.bgFolder ? store.bdSeqImg : null;
+    if (best) {
+        best.used = now;
+        store.bdSeqImg = best.bmp; store.bdSeqShown = bestIdx;
+        store.bdSeqFolder = p.bgFolder; store.bdSeqW = decodeW;
+    }
+    const shownImg = keepShown();
+
+    // Housekeeping, page-wide: cancel loads nobody wants any more, drop frames
+    // idle for a while, and keep the decoded total under budget (oldest first).
+    for (const [key, e] of FRAMES) {
+        if (e.bmp && e.bmp === shownImg) { e.used = now; continue; }
+        const idle = now - e.used > IDLE_MS;
+        if (e.state === "loading" && !wanted.has(key) && now - e.used > 250) freeFrame(key, e);
+        else if (e.state !== "loading" && (idle || e.state === "error")) freeFrame(key, e);
+    }
+    for (const [key, e] of FRAMES) {
+        if (held <= BUDGET && FRAMES.size <= FRAME_CACHE) break;
+        if (wanted.has(key) || (e.bmp && e.bmp === shownImg)) continue;
+        freeFrame(key, e);
+    }
+    return shownImg;
 }
 
 /** For tests: how many frames are held right now. */
@@ -250,8 +314,7 @@ export const _frameCacheSize = () => FRAMES.size;
 /** Forget frame lists and frames, so files changed on disk are read again. */
 export function forgetSequences() {
     FOLDERS.clear();
-    for (const e of FRAMES.values()) { e.img.onload = e.img.onerror = null; e.img.src = ""; }
-    FRAMES.clear();
+    for (const [key, e] of [...FRAMES]) freeFrame(key, e);
     bust = Date.now().toString(36);
 }
 
@@ -318,10 +381,15 @@ function follow(store, sig, dt, gain) {
 // Drawing
 // ---------------------------------------------------------------------------
 
+// Images and bitmaps have no common name (a bitmap has no src): number them.
+const IDS = new WeakMap();
+let nextId = 1;
+const imageId = img => { let id = IDS.get(img); if (!id) { id = nextId++; IDS.set(img, id); } return id; };
+
 /** Offscreen copy: fitted to the view, blur and saturation baked in. */
 function baked(store, img, w, h, fit, blur, sat, dpr) {
     const scale = Math.min(dpr || 1, 2560 / Math.max(1, w));
-    const key = `${img.src}|${w}|${h}|${fit}|${blur}|${sat}|${scale.toFixed(3)}`;
+    const key = `${imageId(img)}|${w}|${h}|${fit}|${blur}|${sat}|${scale.toFixed(3)}`;
     if (store.bdKey === key && store.bdCanvas && store.bdImg === img) return store.bdCanvas;
 
     const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
@@ -367,7 +435,22 @@ export function drawBackdrop(gfx, rect, sig, onReady) {
     let img;
     if (p.bgSource === "sequence") {
         if (!p.bgFolder) return false;
-        img = sequenceImage(store, p, sig, onReady);
+        // Decode at about the shown size (cover needs the wider of the two),
+        // in 128 px steps so a resize does not refetch every frame.
+        const want = Math.max(rect.w, rect.h * 16 / 9) * Math.max(1, gfx.dpr || 1);
+        const decodeW = Math.min(2560, Math.max(256, Math.ceil(want / 128) * 128));
+        // The song's clock — or, on an idle node playing the demo, a smooth
+        // clock of our own: the demo's playhead is made up, repeats every
+        // 18 s and only ticks 15 times a second.
+        let songTime = sig.currentTime;
+        if (sig.demo) {
+            const now = gfx.now || 0;
+            const d = store.bdFreeLast === undefined ? 0 : (now - store.bdFreeLast) / 1000;
+            store.bdFreeLast = now;
+            store.bdFreeT = (store.bdFreeT || 0) + (d > 0 && d < 0.5 ? d : 0);
+            songTime = store.bdFreeT;
+        }
+        img = sequenceImage(store, p, sig, onReady, decodeW, songTime);
     } else {
         if (!p.bgImage) return false;
         img = getImage(p.bgImage, onReady);

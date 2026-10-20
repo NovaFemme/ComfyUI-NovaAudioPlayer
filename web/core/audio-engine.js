@@ -376,6 +376,13 @@ export class AudioEngine {
      */
     update(now = performance.now()) {
         const sig = this.sig;
+        // The idle demo keeps its own transport (its own clock, "playing"). The
+        // throttled ticks in between must not reset it to the empty element's
+        // 0:00 / paused: they did, so every other frame said "time 0, stopped",
+        // and an image-sequence background flicked back to its first frames.
+        const demoing = this.idle && !(this.playing && sig.ready) && this.demo;
+        sig.demo = demoing;
+        if (demoing && now - this._lastUpdate < 66) return sig;
         sig.playing = this.playing;
         sig.currentTime = this.el.currentTime;
         sig.duration = this.duration || this.el.duration || 0;
