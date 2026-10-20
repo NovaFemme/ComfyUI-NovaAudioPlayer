@@ -579,6 +579,17 @@ and further behind and jumped between scenes; and the idle demo's throttled
 ticks reset `sig.currentTime` to 0 on most frames, flicking the background
 back to its first frames. `dev/tests/seqstreamtest.mjs` covers both.
 
+**Sequence extras** (opt-in params): `bgPingPong` maps the linear frame
+number to 0 … n−1 … 1 (period 2n−2); `bgBlend` draws the next frame over the
+current one with alpha = the fractional position (two bake slots in
+`baked()`, so the next frame's copy is reused when it becomes current);
+`bgBeatStep` replaces time × fps with the bass follower's beat count
+(`store.bdBeats`), easing in over 0.25 s when blending; `bgKenBurns` /
+`bgKenZoom` zoom 1+z/2 … 1+z and pan ±z/4 per frame across its visible time
+(direction hashed from the frame number; a single image swings over 20 s).
+"Never step back" is now judged on the linear frame number. `bgFps` goes
+down to 0.1.
+
 **Speed follows music** (`bgFpsReact`, 0–60 %): the frame position is then
 accumulated instead of computed — `pos += Δsong × fps × (1 + react × drive)`,
 where Δsong is the song clock's progress (so pause holds; a jump of more than
@@ -651,10 +662,49 @@ refuse. While recording, the drawer shows size, fps, format, bytes, and a
 warning when fewer than 80 % of the frames could be drawn (too slow a machine
 for that size).
 
-**Limits.** Real time only. A hidden tab stops `requestAnimationFrame`, so the
+**Extras** (all opt-in, `state.video`): `fade`/`fadeSec`: `fadeFactor(o,
+recT, songT, dur)` darkens the frame and drives a GainNode inserted between
+the song and the MediaStreamDestination (`captureAudio().gain`). `title`,
+`titleText`, `artistText`, `titlePos`, `titleHold` and `logo`, `logoImage`
+(a backgrounds-folder picture), `logoCorner`, `logoSize`, `logoOpacity`:
+drawn by `drawOverlays()` on the finished frame (and on the node as a preview
+while the Save-as-video section is open). `mbps: 0` = `videoMbps()`, YouTube's
+recommended rate for the size/fps × 1.5. Size `2160p`. `saveTo` download /
+output / both: output POSTs the Blob to `/nova_player/videos?name=…`
+(`nova_player/videos.py`: safe name, .mp4/.webm only, never overwrites,
+streamed to a hidden temp file then renamed, 8 GB cap).
+
+**Offline render** (`offline: true`, `core/offline-render.js`): the song is
+fetched from `/nova_player/audio/<file>` and decoded at 48 kHz; an
+OfflineAudioContext runs the same analyser graph (same FFT size, smoothing)
+and is suspended at every frame time; `AudioEngine.offline()` reads it
+through the normal `update()` (analyser read rate kept at the live 30 Hz), so
+renderers see the live signal. The host draws each frame with a virtual clock
+(`now = 10⁶ + t·1000` ms, `phase = t·60·0.07`) through the same
+`_drawVideoFrame()` as real time, waiting (≤ 1.8 s) for `backdropSettled()`
+(the exact sequence frame) before encoding. WebCodecs VideoEncoder (VP9 at
+the level for the size, else VP8; keyframe every 2 s) and AudioEncoder (Opus
+192 kbit/s, fade applied to the samples) feed `core/webm-muxer.js`, a small
+dependency-free Matroska writer (SeekHead, Info, Tracks, Clusters on video
+keyframes, Cues). A recorded sequence playing at the start is cloned
+(`clonePlayer`) and ticked on the virtual clock. Progress, speed and ETA in
+`videoState().rendering`; cancel via an AbortController.
+
+**Limits.** Real-time recording happens in real time (use offline for more). A hidden tab stops `requestAnimationFrame`, so the
 video freezes while the audio continues — the drawer asks to keep the tab
 visible. Memory holds the whole file until it is saved (about 90 MB per
 minute at 12 Mbit/s).
+
+## Drawer cards
+
+Inside a section, related controls sit in `.nova-card` panels: rounded,
+tinted with an accent from `CARD_HUES` (in order, so neighbours differ), with a
+small uppercase title. Renderer params opt in with a `group` name
+(`{ group: "Spikes", type: "range", … }`); `groupedRows()` makes one card per
+group in order of first appearance, and params without one share a
+"Settings" card. Background params carry Picture / Sequence / Look / Music /
+Motion; Sequences, Save as video, colours and Display build their cards
+directly.
 
 ## Where settings are stored
 

@@ -153,6 +153,13 @@ view you're looking at**. Switch views and the drawer follows.
 - **Drag the drawer's left edge** to make it wider.
 - **One section is open at a time.** Click a heading to open it.
 - **Double-click a slider** to put that setting back to its default.
+- **Settings come in coloured cards.** Inside each section, related settings
+  sit together in a rounded card with its own colour and a small heading:
+  Halo's settings are split into Signal, Spikes, Ring, Motion and Bubbles, the
+  background into Picture, Sequence playback, Look, Music and Motion, and so
+  on, so you can find the one you want at a glance.
+
+![Settings grouped into cards](images/guide/drawer-cards.png)
 
 ### The sections
 
@@ -436,6 +443,18 @@ that play like a flip-book, in step with the song.
 6. **Loop the sequence** on: when the frames run out, it starts again. Off: it
    stays on the last frame.
 
+Optional extras in the same card, all off until you switch them on:
+
+- **Ping-pong (forward, then back):** plays the frames forwards, then
+  backwards, then forwards again. A handful of images loops without a jump
+  back to the start.
+- **Blend between frames:** crossfades from each frame into the next instead
+  of cutting. With a few images and a low **Playback fps** (it now goes down
+  to 0.1, one image every 10 seconds) this turns stills into a smooth,
+  dreamy animation.
+- **Next frame on each beat:** ignores Playback fps and steps to the next
+  image on every kick drum. With Blend on, each step is a quick crossfade.
+
 Under the folder the drawer tells you how long your frames last, for example
 *1000 frames · 41.7 s at 24 frames/s · then loops*. Matching that to your song
 is up to you: for a 3-minute song at 24 fps you'd need 4320 frames to cover it
@@ -471,6 +490,8 @@ Good to know:
 | **Slow drift** | A slow pan and breathe, even with no music |
 | **Slow rotate (°/s)** | Turns the picture slowly. Negative turns the other way |
 | **Colour cycle (°/s)** | Slowly shifts all the picture's colours around the rainbow |
+| **Ken Burns (slow zoom and pan)** | Each image slowly zooms in or out and drifts, in a different direction for each image: the classic documentary look. Works on a single picture too |
+| **Ken Burns amount** | How far it zooms and pans |
 
 **Recipes**
 
@@ -501,15 +522,31 @@ on every view, and is made for sharing a Halo show.
      pixel sizes.)
    - **FPS:** frames per second. 30 is smooth; 60 is smoother but needs a
      faster computer.
-   - **Quality:** higher is sharper and makes a bigger file. **High** is a
-     good default.
+   - **Quality:** **YouTube** (the default) picks YouTube's recommended
+     quality for the size and frame rate you chose. Or pick Good, High, Very
+     high, Max or 4K max yourself; higher is sharper and makes a bigger file.
+   - **Size 4K** (3840 × 2160) is there too, for the sharpest YouTube upload.
    - **Format:** leave on **Auto**. That's MP4 in Chrome, Edge and the ComfyUI
      desktop app, which plays everywhere, and WebM in Firefox.
    - **Start from the beginning:** on, the song starts from 0:00. Off, it
      records from wherever the song is now.
-4. Click **● Record video**. The song plays and a red **● REC** blinks in the
+   - **Render faster than real time:** see below.
+4. Optional extras, each in its own card and off until you switch it on:
+   - **Fade:** **Fade in and out** fades the picture and the sound in at the
+     start and out over the song's last seconds. **Fade length** sets how
+     long.
+   - **Title:** **Show title** puts the song title (your file name, unless you
+     type one) and an optional **Artist** line over the video. Choose the
+     **Position**, and **Show for** a number of seconds (it fades in and out)
+     or *always*. While this section is open the node shows a preview.
+   - **Logo:** **Show logo** puts a picture from your backgrounds folder in a
+     **Corner** (a PNG with a transparent background works best), with
+     **Size** and **Opacity**.
+   - **Save to:** **Downloads**, **ComfyUI output**
+     (`ComfyUI/output/nova_player/videos/`) or **Both**.
+5. Click **● Record video**. The song plays and a red **● REC** blinks in the
    corner of the player.
-5. Wait for the song to finish. The video file downloads by itself, named
+6. Wait for the song to finish. The video file is saved by itself, named
    after the song and the view, for example
    `My Song_halo_20261018-152243.mp4`.
 
@@ -531,7 +568,25 @@ While it records:
 - The last video can be downloaded again with the **⬇** button.
 
 If the drawer says *only N fps drawn*, your computer can't draw that size fast
-enough: pick a smaller size or 30 fps and record again.
+enough: pick a smaller size or 30 fps, or use Render faster than real time.
+
+### Render faster than real time
+
+Tick **Render faster than real time** and the button becomes **▶ Render
+video**. The player then works through the whole song frame by frame without
+playing it:
+
+- **Every frame is drawn**, however heavy the view or big the size: no
+  dropped frames, so it's the best quality, especially at 4K or 60 fps.
+- **It's usually faster than playing the song** (several times faster on a
+  machine with a good graphics card), and the tab doesn't need to be in front.
+- The drawer shows progress, the speed and the time left; **Cancel** stops it.
+- It makes a **WebM** file (YouTube accepts it).
+- The node needs a song: run the workflow first. A recorded sequence that is
+  playing when you start is replayed in the render from its beginning.
+- It needs a recent Chrome, Edge or the ComfyUI desktop app (it uses the
+  browser's built-in video encoder). If your browser can't, the drawer says
+  so.
 
 ---
 
@@ -576,6 +631,10 @@ Try these first. They fix most problems:
 | **The picture shakes, but doesn't vibrate** | Raise **Shake vibrate** towards 1. It only works when **Bass shake** is above 0 and there is bass in the song |
 | **I can't find the saved video** | It goes to your browser's downloads folder, like any download. The **⬇** button in Save as video downloads it again |
 | **The video has no sound** | The drawer says *no sound* while recording when the audio couldn't be captured. Press play on the player once, then record again |
+| **"Render faster than real time" can't be ticked** | Your browser has no WebCodecs. Use a recent Chrome, Edge or the ComfyUI desktop app |
+| **"Offline render needs a song"** | Run the workflow so the player has a file. The demo can't be rendered offline |
+| **The video isn't in ComfyUI's output folder** | Set **Save to** to **ComfyUI output** or **Both**, and restart ComfyUI once after updating (it's a new server route). Look in `ComfyUI/output/nova_player/videos/` |
+| **The title shows the file name** | Type your own in **Title**. It only uses the file name when that box is empty |
 | **The video is choppy** | Choose a smaller **Size** or **30 fps**, close other heavy tabs, and keep the tab visible while it records |
 | **The video won't open on my phone or Mac** | You recorded WebM (Firefox). Record in Chrome or Edge to get MP4 |
 | **There's no Background section** | Backgrounds are only on decorative views. Switch to **Halo** or **Ribbon**. If it's still missing, restart ComfyUI |

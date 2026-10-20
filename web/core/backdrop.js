@@ -38,35 +38,42 @@
 
 import { byteToNorm, smoothingAlpha } from "./gfx.js";
 
+const fract = x => x - Math.floor(x);
+
 const S = "background";
 
 /** Merged into the params of every renderer with `backdrop: true`. */
 export const BACKDROP_PARAMS = {
-    bgEnabled:  { type: "toggle", default: false, label: "Show background", section: S },
-    bgSource:   { type: "select", default: "image", label: "Source", section: S,
+    bgEnabled:  { group: "Picture", type: "toggle", default: false, label: "Show background", section: S },
+    bgSource:   { group: "Picture", type: "select", default: "image", label: "Source", section: S,
                   options: [{ value: "image", label: "Image" },
                             { value: "sequence", label: "Sequence" }] },
-    bgImage:    { type: "image",  default: "",    label: "Image", section: S },
-    bgFolder:   { type: "folder", default: "",    label: "Sequence folder", section: S },
-    bgFps:      { type: "range", min: 1, max: 60, step: 1, default: 24, label: "Playback fps", section: S },
-    bgLoop:     { type: "toggle", default: true, label: "Loop the sequence", section: S },
-    bgFpsReact: { type: "range", min: 0, max: 60, step: 1, default: 0, label: "Speed follows music (±%)", section: S },
-    bgFit:      { type: "select", default: "cover", label: "Fit", section: S,
+    bgImage:    { group: "Picture", type: "image",  default: "",    label: "Image", section: S },
+    bgFolder:   { group: "Picture", type: "folder", default: "",    label: "Sequence folder", section: S },
+    bgFps:      { group: "Sequence", type: "range", min: 0.1, max: 60, step: 0.1, default: 24, label: "Playback fps", section: S },
+    bgLoop:     { group: "Sequence", type: "toggle", default: true, label: "Loop the sequence", section: S },
+    bgPingPong: { group: "Sequence", type: "toggle", default: false, label: "Ping-pong (forward, then back)", section: S },
+    bgBlend:    { group: "Sequence", type: "toggle", default: false, label: "Blend between frames", section: S },
+    bgBeatStep: { group: "Sequence", type: "toggle", default: false, label: "Next frame on each beat", section: S },
+    bgFpsReact: { group: "Sequence", type: "range", min: 0, max: 60, step: 1, default: 0, label: "Speed follows music (±%)", section: S },
+    bgFit:      { group: "Look", type: "select", default: "cover", label: "Fit", section: S,
                   options: [{ value: "cover", label: "Fill (crop)" },
                             { value: "contain", label: "Whole image" },
                             { value: "stretch", label: "Stretch" }] },
-    bgDim:      { type: "range", min: 0, max: 0.95, step: 0.01, default: 0.35, label: "Darken", section: S },
-    bgBlur:     { type: "range", min: 0, max: 40, step: 1, default: 0, label: "Blur (px)", section: S },
-    bgSaturate: { type: "range", min: 0, max: 2, step: 0.05, default: 1, label: "Saturation", section: S },
-    bgVignette: { type: "range", min: 0, max: 1, step: 0.05, default: 0.35, label: "Vignette", section: S },
-    bgPulse:    { type: "range", min: 0, max: 0.25, step: 0.005, default: 0.05, label: "Bass zoom pulse", section: S },
-    bgBassGain: { type: "range", min: 0.5, max: 4, step: 0.1, default: 1.5, label: "Bass sensitivity", section: S },
-    bgFlash:    { type: "range", min: 0, max: 1, step: 0.05, default: 0, label: "Beat flash", section: S },
-    bgShake:    { type: "range", min: 0, max: 24, step: 1, default: 0, label: "Bass shake (px)", section: S },
-    bgShakeBuzz:{ type: "range", min: 0, max: 1, step: 0.05, default: 0, label: "Shake vibrate", section: S },
-    bgDrift:    { type: "range", min: 0, max: 1, step: 0.05, default: 0, label: "Slow drift", section: S },
-    bgSpin:     { type: "range", min: -10, max: 10, step: 0.5, default: 0, label: "Slow rotate (°/s)", section: S },
-    bgHue:      { type: "range", min: 0, max: 90, step: 1, default: 0, label: "Colour cycle (°/s)", section: S },
+    bgDim:      { group: "Look", type: "range", min: 0, max: 0.95, step: 0.01, default: 0.35, label: "Darken", section: S },
+    bgBlur:     { group: "Look", type: "range", min: 0, max: 40, step: 1, default: 0, label: "Blur (px)", section: S },
+    bgSaturate: { group: "Look", type: "range", min: 0, max: 2, step: 0.05, default: 1, label: "Saturation", section: S },
+    bgVignette: { group: "Look", type: "range", min: 0, max: 1, step: 0.05, default: 0.35, label: "Vignette", section: S },
+    bgPulse:    { group: "Music", type: "range", min: 0, max: 0.25, step: 0.005, default: 0.05, label: "Bass zoom pulse", section: S },
+    bgBassGain: { group: "Music", type: "range", min: 0.5, max: 4, step: 0.1, default: 1.5, label: "Bass sensitivity", section: S },
+    bgFlash:    { group: "Music", type: "range", min: 0, max: 1, step: 0.05, default: 0, label: "Beat flash", section: S },
+    bgShake:    { group: "Music", type: "range", min: 0, max: 24, step: 1, default: 0, label: "Bass shake (px)", section: S },
+    bgShakeBuzz:{ group: "Music", type: "range", min: 0, max: 1, step: 0.05, default: 0, label: "Shake vibrate", section: S },
+    bgDrift:    { group: "Motion", type: "range", min: 0, max: 1, step: 0.05, default: 0, label: "Slow drift", section: S },
+    bgSpin:     { group: "Motion", type: "range", min: -10, max: 10, step: 0.5, default: 0, label: "Slow rotate (°/s)", section: S },
+    bgHue:      { group: "Motion", type: "range", min: 0, max: 90, step: 1, default: 0, label: "Colour cycle (°/s)", section: S },
+    bgKenBurns: { group: "Motion", type: "toggle", default: false, label: "Ken Burns (slow zoom and pan)", section: S },
+    bgKenZoom:  { group: "Motion", type: "range", min: 0.02, max: 0.3, step: 0.01, default: 0.12, label: "Ken Burns amount", section: S },
 };
 
 // ---------------------------------------------------------------------------
@@ -229,7 +236,7 @@ function sequenceImage(store, p, sig, onReady, decodeW, songTime) {
     const frames = getFrameList(p.bgFolder, onReady);
     const keepShown = () => (store.bdSeqFolder === p.bgFolder && usable(store.bdSeqImg) ? store.bdSeqImg : null);
     if (!frames) return keepShown();
-    const fps = Math.max(1, Math.min(60, p.bgFps || 24));
+    const fps = Math.max(0.1, Math.min(60, p.bgFps || 24));
     const loop = p.bgLoop !== false;
     const n = frames.length;
     // "Speed follows music": the frame position is accumulated, so the rate
@@ -257,19 +264,38 @@ function sequenceImage(store, p, sig, onReady, decodeW, songTime) {
         store.bdPos = store.bdPosT = undefined;
         store.bdRate = 1;
     }
-    const at = n > 0 ? (loop ? Math.floor(pos + 1e-6) % n : Math.min(Math.floor(pos + 1e-6), n - 1)) : -1;
+    // "Next frame on each beat": the position is the number of beats heard
+    // (counted by the bass follower), easing into each new frame over a
+    // quarter second when blending.
+    if (p.bgBeatStep) {
+        const since = store.bdSince ?? 1;
+        pos = Math.max(0, (store.bdBeats || 0) - 1 + (p.bgBlend ? Math.min(1, since / 0.25) : 1));
+    }
+    if (!(n > 0)) return null;
+    // Linear frame number → file index. Loop wraps; ping-pong runs
+    // 0 … n-1 … 1 and round again; no loop holds the last frame.
+    const pingpong = loop && p.bgPingPong === true && n > 1;
+    const idxAt = j => {
+        if (pingpong) { const per = 2 * n - 2, m = ((j % per) + per) % per; return m < n ? m : per - m; }
+        if (loop) return ((j % n) + n) % n;
+        return Math.max(0, Math.min(j, n - 1));
+    };
+    const ip = Math.floor(pos + 1e-6);
+    const frac = Math.max(0, Math.min(1, pos - ip));
+    const at = idxAt(ip);
     store.bdSeqIndex = at;
-    if (at < 0) return null;
+    store.bdSeqPos = pos;
 
     const now = performance.now();
     const ahead = Math.max(3, Math.min(20, Math.round(fps * 0.75)));
     const keyOf = j => `${frameUrl(p.bgFolder, frames[j])}|${decodeW}`;
-    const wrap = j => (loop ? ((j % n) + n) % n : j);
 
-    // A seek (or a loop wrap, or another folder/size) resets "never step back".
+    // "Never step back" is judged on the linear frame number (so a loop wrap
+    // or a ping-pong turn is not a step back). A seek, another folder or size
+    // resets it.
     const shown = store.bdSeqShown;
     if (store.bdSeqFolder !== p.bgFolder || store.bdSeqW !== decodeW || shown === undefined ||
-        at < shown - 1 || at > shown + ahead * 3) {
+        ip < shown - 1 || ip > shown + ahead * 3) {
         store.bdSeqShown = undefined;
     }
 
@@ -286,9 +312,11 @@ function sequenceImage(store, p, sig, onReady, decodeW, songTime) {
     const wanted = new Set();
     const exactKey = keyOf(at);
     if (FRAMES.has(exactKey)) wanted.add(exactKey);
+    // Blending needs the frame after the playhead too.
+    if (p.bgBlend) { const nk = keyOf(idxAt(ip + 1)); if (FRAMES.has(nk)) wanted.add(nk); }
     for (let k = lead; k <= lead + ahead; k++) {
-        const j = wrap(at + k);
-        if (j < 0 || j >= n) break;
+        if (!loop && k > lead && ip + k > n - 1) break;   // past the end: just the last frame
+        const j = idxAt(ip + k);
         const key = keyOf(j);
         wanted.add(key);
         let e = FRAMES.get(key);
@@ -299,39 +327,69 @@ function sequenceImage(store, p, sig, onReady, decodeW, songTime) {
     }
 
     // Pick: exact, else the newest decoded before it (not older than shown).
-    let best = null, bestIdx = -1;
+    let best = null, bestLin = -1;
     const exact = FRAMES.get(keyOf(at));
-    if (exact && exact.state === "ready") { best = exact; bestIdx = at; }
+    if (exact && exact.state === "ready") { best = exact; bestLin = ip; }
     else {
         const floor = store.bdSeqShown ?? -Infinity;
         for (let k = 1; k <= ahead * 2; k++) {
-            const j = at - k;
+            const j = ip - k;
             if (j < 0 || j <= floor) break;
-            const e = FRAMES.get(keyOf(j));
-            if (e && e.state === "ready") { best = e; bestIdx = j; break; }
+            const e = FRAMES.get(keyOf(idxAt(j)));
+            if (e && e.state === "ready") { best = e; bestLin = j; break; }
         }
     }
     if (best) {
         best.used = now;
-        store.bdSeqImg = best.bmp; store.bdSeqShown = bestIdx;
+        store.bdSeqImg = best.bmp; store.bdSeqShown = bestLin;
         store.bdSeqFolder = p.bgFolder; store.bdSeqW = decodeW;
     }
     const shownImg = keepShown();
+    // The layer under the blend and the Ken Burns state follow the frame
+    // actually shown; the next frame is blended in only when the exact frame
+    // is up and its successor has arrived.
+    store.bdSeqLin = store.bdSeqShown ?? ip;
+    store.bdSeqFrac = store.bdSeqLin === ip ? frac : 1;
+    store.bdSeqNext = null;
+    if (p.bgBlend && store.bdSeqLin === ip && frac > 0.001) {
+        const ne = FRAMES.get(keyOf(idxAt(ip + 1)));
+        if (ne && ne.state === "ready" && ne.bmp !== shownImg) { ne.used = now; store.bdSeqNext = ne.bmp; }
+    }
+    const nextImg = store.bdSeqNext;
 
     // Housekeeping, page-wide: cancel loads nobody wants any more, drop frames
     // idle for a while, and keep the decoded total under budget (oldest first).
     for (const [key, e] of FRAMES) {
-        if (e.bmp && e.bmp === shownImg) { e.used = now; continue; }
+        if (e.bmp && (e.bmp === shownImg || e.bmp === nextImg)) { e.used = now; continue; }
         const idle = now - e.used > IDLE_MS;
         if (e.state === "loading" && !wanted.has(key) && now - e.used > 250) freeFrame(key, e);
         else if (e.state !== "loading" && (idle || e.state === "error")) freeFrame(key, e);
     }
     for (const [key, e] of FRAMES) {
         if (held <= BUDGET && FRAMES.size <= FRAME_CACHE) break;
-        if (wanted.has(key) || (e.bmp && e.bmp === shownImg)) continue;
+        if (wanted.has(key) || (e.bmp && (e.bmp === shownImg || e.bmp === nextImg))) continue;
         freeFrame(key, e);
     }
     return shownImg;
+}
+
+/**
+ * True when the background drew exactly what it should for this moment: the
+ * exact sequence frame (and, blending, the next one), or a loaded picture. The
+ * offline render waits for this before encoding a frame; live drawing never
+ * waits. Missing files count as settled, so a render is never stuck.
+ */
+export function backdropSettled(store, p) {
+    if (!p || p.bgEnabled !== true) return true;
+    if (p.bgSource !== "sequence") return !p.bgImage || imageState(p.bgImage) !== "loading";
+    if (!p.bgFolder) return true;
+    const fs = FOLDERS.get(p.bgFolder);
+    if (!fs || fs.state === "loading") return false;
+    if (fs.state === "error") return true;
+    if (!store || store.bdSeqPos === undefined) return false;
+    if (store.bdSeqShown !== Math.floor(store.bdSeqPos + 1e-6)) return false;
+    if (p.bgBlend && (store.bdSeqFrac ?? 0) > 0.001 && !store.bdSeqNext) return false;
+    return true;
 }
 
 /** For tests: how many frames are held right now. */
@@ -398,7 +456,10 @@ function follow(store, sig, dt, gain) {
     const avg = store.bdAvg ?? rel;
     store.bdAvg = avg + (rel - avg) * (dt > 0 ? 1 - Math.pow(0.5, dt / 0.6) : 0);
     store.bdSince = (store.bdSince ?? 1) + dt;
-    if (rel - avg > 0.28 && store.bdSince > 0.18) { store.bdFlash = 1; store.bdSince = 0; }
+    if (rel - avg > 0.28 && store.bdSince > 0.18) {
+        store.bdFlash = 1; store.bdSince = 0;
+        if (sig.playing !== false) store.bdBeats = (store.bdBeats || 0) + 1;    // "Next frame on each beat"
+    }
     store.bdFlash = (store.bdFlash ?? 0) * Math.exp(-dt * 6);
     return store.bdEnv;
 }
@@ -412,11 +473,20 @@ const IDS = new WeakMap();
 let nextId = 1;
 const imageId = img => { let id = IDS.get(img); if (!id) { id = nextId++; IDS.set(img, id); } return id; };
 
-/** Offscreen copy: fitted to the view, blur and saturation baked in. */
-function baked(store, img, w, h, fit, blur, sat, dpr) {
+/**
+ * Offscreen copy: fitted to the view, blur and saturation baked in. Two slots,
+ * so a blend between two frames does not rebake both every draw: when the
+ * next frame becomes the current one, its copy is already there.
+ *
+ * @param avoid  a canvas already used in this draw (the other layer)
+ */
+function baked(store, img, w, h, fit, blur, sat, dpr, avoid = null) {
     const scale = Math.min(dpr || 1, 2560 / Math.max(1, w));
     const key = `${imageId(img)}|${w}|${h}|${fit}|${blur}|${sat}|${scale.toFixed(3)}`;
-    if (store.bdKey === key && store.bdCanvas && store.bdImg === img) return store.bdCanvas;
+    const slots = store.bdBakes || (store.bdBakes = [{}, {}]);
+    for (const sl of slots) if (sl.key === key && sl.canvas && sl.img === img) { sl.used = performance.now(); return sl.canvas; }
+    const slot = slots.find(sl => sl.canvas !== avoid && !sl.canvas) ||
+                 slots.filter(sl => sl.canvas !== avoid).sort((a, b) => (a.used || 0) - (b.used || 0))[0];
 
     const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
     let fw = w, fh = h;                                   // the image's drawn size
@@ -427,7 +497,7 @@ function baked(store, img, w, h, fit, blur, sat, dpr) {
     }
     // A "contain" copy is the image only; the others are exactly the view.
     const cw = fit === "contain" ? fw : w, ch = fit === "contain" ? fh : h;
-    const c = store.bdCanvas || document.createElement("canvas");
+    const c = slot.canvas || document.createElement("canvas");
     const pw = Math.max(1, Math.round(cw * scale)), ph = Math.max(1, Math.round(ch * scale));
     if (c.width !== pw || c.height !== ph) { c.width = pw; c.height = ph; }
     const x = c.getContext("2d");
@@ -444,7 +514,7 @@ function baked(store, img, w, h, fit, blur, sat, dpr) {
     x.drawImage(img, ox - pad, oy - pad, fw + 2 * pad, fh + 2 * pad);
     x.filter = "none";
     c.logicalW = cw; c.logicalH = ch;
-    store.bdCanvas = c; store.bdKey = key; store.bdImg = img;
+    slot.canvas = c; slot.key = key; slot.img = img; slot.used = performance.now();
     return c;
 }
 
@@ -511,8 +581,12 @@ export function drawBackdrop(gfx, rect, sig, onReady) {
 
     const w = rect.w, h = rect.h, cx = rect.x + w / 2, cy = rect.y + h / 2;
     const fit = p.bgFit === "contain" || p.bgFit === "stretch" ? p.bgFit : "cover";
+    const seq = p.bgSource === "sequence";
     const off = baked(store, img, Math.round(w), Math.round(h), fit,
                       Math.max(0, p.bgBlur || 0), p.bgSaturate ?? 1, gfx.dpr);
+    const nextImg = seq && p.bgBlend ? store.bdSeqNext : null;
+    const offNext = nextImg ? baked(store, nextImg, Math.round(w), Math.round(h), fit,
+                                    Math.max(0, p.bgBlur || 0), p.bgSaturate ?? 1, gfx.dpr, off) : null;
 
     const bass = follow(store, sig, dt, p.bgBassGain ?? 1.5);
     // How hard the music is pushing, 0..1: bass envelope and overall level,
@@ -579,7 +653,35 @@ export function drawBackdrop(gfx, rect, sig, onReady) {
     if (rot) ctx.rotate(rot);
     ctx.scale(zoom, zoom);
     if (p.bgHue > 0) ctx.filter = `hue-rotate(${store.bdHuePh.toFixed(1)}deg)`;
-    ctx.drawImage(off, -off.logicalW / 2, -off.logicalH / 2, off.logicalW, off.logicalH);
+    // Ken Burns: each frame (or the single image) slowly zooms and pans, a
+    // direction per frame from a hash of its number. With blending, a frame
+    // moves through its whole visible time, crossfades included.
+    const kb = p.bgKenBurns === true ? Math.max(0.02, Math.min(0.3, p.bgKenZoom ?? 0.12)) : 0;
+    const layer = (canvas, lin, g, alpha) => {
+        ctx.save();
+        if (kb > 0) {
+            const hsh = fract(Math.sin((lin + 1) * 12.9898) * 43758.5453);
+            const zoomIn = hsh < 0.5, ang = hsh * Math.PI * 4;
+            const s = 1 + kb * (0.5 + 0.5 * (zoomIn ? g : 1 - g));
+            const amp = kb * 0.25 * (2 * g - 1);
+            ctx.translate(Math.cos(ang) * w * amp, Math.sin(ang) * h * amp);
+            ctx.scale(s, s);
+        }
+        if (alpha < 1) ctx.globalAlpha = alpha;
+        ctx.drawImage(canvas, -canvas.logicalW / 2, -canvas.logicalH / 2, canvas.logicalW, canvas.logicalH);
+        ctx.restore();
+    };
+    if (seq) {
+        const lin = store.bdSeqLin ?? 0, frac = store.bdSeqFrac ?? 0;
+        const span = p.bgBlend ? 2 : 1;
+        layer(off, lin, Math.min(1, (frac + (p.bgBlend ? 1 : 0)) / span), 1);
+        if (offNext) layer(offNext, lin + 1, frac / span, frac);
+    } else {
+        // A single picture: a slow back-and-forth over 20 s.
+        store.bdKbT = (store.bdKbT || 0) + dt;
+        const ph = (store.bdKbT / 20) % 2;
+        layer(off, 0, ph < 1 ? ph : 2 - ph, 1);
+    }
     ctx.filter = "none";
     ctx.restore();
 

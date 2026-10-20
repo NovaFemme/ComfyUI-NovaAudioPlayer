@@ -24,7 +24,7 @@
 
 import { config } from "./config.js";
 import { IDLE_LINE, INTRO_LINE } from "./idle-demo.js";
-import { AudioEngine } from "./audio-engine.js";
+import { AudioEngine, audioUrl } from "./audio-engine.js";
 import { computeLayout, minimumNodeSize } from "./layout.js";
 import {
     barRelief, makeGfx, patchFontScaling, setBarRelief, setTextScale, textScale,
@@ -34,13 +34,15 @@ import {
     getRenderer, nextRendererId, RENDERER_IDS, defaultParams, paramSchema, supportsSequences,
     supportsBackdrop,
 } from "../renderers/registry.js";
-import { drawBackdrop, primeBackdrop, listBackgrounds, imageState, forgetImages, folderState, forgetSequences, getFrameList } from "./backdrop.js";
+import { drawBackdrop, primeBackdrop, backdropSettled, getImage, listBackgrounds, imageState, forgetImages, folderState, forgetSequences, getFrameList } from "./backdrop.js";
+import { renderOffline, offlineSupported } from "./offline-render.js";
 import {
-    SequencePlayer, SequenceRecorder, cleanName, deleteSequence, listSequences,
+    SequencePlayer, SequenceRecorder, cleanName, deleteSequence, listSequences, clonePlayer,
     loadSequence, saveSequence,
 } from "./sequences.js";
 import {
-    VideoRecording, normaliseVideo, pickMime, extFor, videoSize, videoScale,
+    VideoRecording, normaliseVideo, pickMime, extFor, videoSize, videoScale, videoMbps,
+    fadeFactor, drawOverlays, titleText,
     videoFileName, videoFormats, downloadBlob, VIDEO_SIZES,
 } from "./video-export.js";
 import * as chrome from "../ui/chrome.js";
@@ -383,45 +385,64 @@ export class PlayerHost {
         };
     }
 
-    // -- video export (core/video-export.js) -------------------------------
+    // -- video export (core/video-export.js, core/offline-render.js) --------
 
     videoOptions() { return normaliseVideo(this.state.video); }
 
     videoSetOptions(patch) {
         this.state.video = normaliseVideo({ ...this.videoOptions(), ...patch });
         this._save();
+        this.markDirty();          // the node shows a preview of the title and logo
+        this._syncPanelSoon();
     }
 
-    /** Start recording the active view with the song. */
+    /** The logo picture (from the backgrounds folder), waiting up to 3 s for it. */
+    async _videoLogo(o) {
+        if (!o.logo || !o.logoImage) return null;
+        for (let i = 0; i < 100; i++) {
+            const img = getImage(o.logoImage);
+            if (img) return img;
+            if (imageState(o.logoImage) === "error") return null;
+            await new Promise(r => setTimeout(r, 30));
+        }
+        return null;
+    }
+
+    /** Start recording (or rendering offline) the active view with the song. */
     async videoStart() {
         if (this._video) return { ok: false, message: "Already recording" };
-        const fmt = videoFormats();
-        if (!fmt.available) return { ok: false, message: "This browser cannot record video" };
         const opts = this.videoOptions();
-        const mime = pickMime(opts.format);
-        if (!mime) return { ok: false, message: `This browser cannot record ${opts.format.toUpperCase()} video` };
-
         const L = this._layout();
         const { w, h } = videoSize(opts.size, L.totalW, L.wfH);
+        if (opts.offline) return this._renderOffline(opts, w, h, L);
+
+        const fmt = videoFormats();
+        if (!fmt.available) return { ok: false, message: "This browser cannot record video" };
+        const mime = pickMime(opts.format);
+        if (!mime) return { ok: false, message: `This browser cannot record ${opts.format.toUpperCase()} video` };
+        const mbps = videoMbps(opts, w, h);
+
         this._videoStarting = true;
         try {
             // The background's first frame loaded before anything starts, or
             // the file opens on a black frame (YouTube may pick it as the
             // thumbnail). Bounded: a missing image does not block recording.
+            this._syncPanelSoon();
             if (getRenderer(this.state.viewMode).backdrop === true) {
-                this._syncPanelSoon();
                 await primeBackdrop(this.paramsFor(this.state.viewMode), w, h,
                                     opts.fromStart ? 0 : this.engine.currentTime);
             }
+            const logoImg = await this._videoLogo(opts);
             if (opts.fromStart) this.engine.seekTo(0);
             // Playing first: an idle node only builds its audio graph once the
             // intro starts, and a suspended context gives a silent track.
             if (!this.engine.playing) await this.engine.play();
             const audio = this.engine.captureAudio();
-            const rec = new VideoRecording({ width: w, height: h, fps: opts.fps, mbps: opts.mbps,
+            if (audio?.gain && opts.fade) audio.gain.gain.value = 0;     // starts faded out
+            const rec = new VideoRecording({ width: w, height: h, fps: opts.fps, mbps,
                                              mime, audio: audio ? audio.stream : null });
             this._video = { rec, audio, view: this.state.viewMode, opts, lastT: this.engine.currentTime,
-                            store: new Map(), sig: "" };
+                            store: new Map(), sigKey: "", logoImg };
             rec.start();
         } catch (e) {
             this._video = null;
@@ -431,16 +452,17 @@ export class PlayerHost {
         }
         this.markDirty();
         this._syncPanelSoon();
-        const what = `${w}×${h} · ${opts.fps} fps · ${extFor(mime).toUpperCase()}`;
+        const what = `${w}×${h} · ${opts.fps} fps · ${extFor(mime).toUpperCase()} · ${mbps} Mbit/s`;
         return { ok: true, message: this._video.rec.hasAudio
             ? `Recording ${what} — it saves when the song ends`
             : `Recording ${what} WITHOUT sound (no audio could be captured)` };
     }
 
-    /** Finish the file and hand it to the browser to save. */
+    /** Finish the file and save it (browser download and/or ComfyUI's output). */
     async videoStop(reason = "") {
         const v = this._video;
         if (!v) return { ok: false, message: "Not recording" };
+        if (v.offline) { this.videoCancel(); return { ok: false, message: "Render cancelled" }; }
         this._video = null;
         this.markDirty();
         let blob;
@@ -449,17 +471,43 @@ export class PlayerHost {
         v.audio?.release();
         if (!blob || !blob.size) return { ok: false, message: "Nothing was recorded" };
         const name = videoFileName(this.data && this.data.filename, v.view, extFor(v.rec.mime));
-        if (this._videoLast?.url) URL.revokeObjectURL(this._videoLast.url);
-        const url = downloadBlob(blob, name);
-        this._videoLast = { url, name, bytes: blob.size, seconds: v.rec.seconds };
-        this._syncPanelSoon();
+        return this._deliverVideo(blob, name, v.opts, reason, v.rec.seconds);
+    }
+
+    /** Hand a finished file to the browser and/or upload it to ComfyUI's output folder. */
+    async _deliverVideo(blob, name, opts, reason, seconds) {
         const mb = (blob.size / 1048576).toFixed(1);
-        return { ok: true, message: `${reason ? reason + " — " : ""}saved "${name}" (${mb} MB)`, name };
+        const where = [];
+        let savedName = name, failed = "";
+        if (opts.saveTo === "output" || opts.saveTo === "both") {
+            this._videoUploading = true;
+            this._syncPanelSoon();
+            try {
+                const r = await fetch(`/nova_player/videos?name=${encodeURIComponent(name)}`, {
+                    method: "POST", body: blob, headers: { "Content-Type": blob.type || "application/octet-stream" } });
+                const d = await r.json().catch(() => ({}));
+                if (!r.ok || d.status !== "success") throw new Error(d.message || `HTTP ${r.status}`);
+                savedName = d.name || name;
+                where.push(`ComfyUI output/nova_player/videos/${savedName}`);
+            } catch (e) {
+                failed = `could not save to ComfyUI output (${e.message || e}) — downloaded instead`;
+            } finally {
+                this._videoUploading = false;
+            }
+        }
+        if (this._videoLast?.url) URL.revokeObjectURL(this._videoLast.url);
+        const url = URL.createObjectURL(blob);
+        if (opts.saveTo !== "output" || failed) { downloadBlob(blob, name, url); where.push("your downloads"); }
+        this._videoLast = { url, name, bytes: blob.size, seconds };
+        this._syncPanelSoon();
+        const msg = `${reason ? reason + " — " : ""}saved "${savedName}" (${mb} MB) to ${where.join(" and ")}${failed ? `; ${failed}` : ""}`;
+        return { ok: !failed || where.length > 0, message: msg, name: savedName };
     }
 
     videoCancel() {
         const v = this._video;
         if (!v) return;
+        if (v.offline) { v.abort.abort(); return; }       // _renderOffline cleans up
         this._video = null;
         v.rec.cancel();
         v.audio?.release();
@@ -474,20 +522,81 @@ export class PlayerHost {
 
     videoState() {
         const v = this._video;
+        const off = v && v.offline;
         return {
             formats: videoFormats(),
-            recording: v ? { seconds: v.rec.seconds, paused: v.rec.state === "paused", width: v.rec.width,
+            offlineSupported: offlineSupported(),
+            recording: v && !off ? { seconds: v.rec.seconds, paused: v.rec.state === "paused", width: v.rec.width,
                              height: v.rec.height, fps: v.rec.fps, bytes: v.rec.bytes, view: v.view,
                              audio: v.rec.hasAudio, format: extFor(v.rec.mime), frames: v.rec.frames || 0 } : null,
+            rendering: off ? { done: v.done, total: v.total, width: v.width, height: v.height, fps: v.opts.fps,
+                               stage: v.stage, elapsed: (performance.now() - v.startedAt) / 1000 } : null,
+            uploading: !!this._videoUploading,
             last: this._videoLast ? { name: this._videoLast.name, bytes: this._videoLast.bytes } : null,
             starting: !!this._videoStarting,
         };
     }
 
-    /** Per frame while recording: follow the song, and draw the frame. */
+    /**
+     * Draw one video frame of the recorded view: background, renderer, then
+     * the title, logo and fade. Shared by real time and offline rendering.
+     * Returns the fade factor (for the sound).
+     *
+     * @param vs   { view, opts, store: Map, sigKey, logoImg, warned }
+     * @param tm   { now (ms), phase, recT, songT, dur }
+     */
+    _drawVideoFrame(vs, ctx, w, h, sig, params, L, tm) {
+        const id = vs.view;
+        const renderer = getRenderer(id);
+        const k = videoScale(h, L.wfH);
+        const rect = { x: 0, y: 0, w: w / k, h: h / k };
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = "source-over";
+        ctx.filter = "none";
+        ctx.fillStyle = this.palette.get("surface");
+        ctx.fillRect(0, 0, w, h);
+        ctx.setTransform(k, 0, 0, k, 0, 0);
+        if (!vs.store.has(id)) vs.store.set(id, {});
+        const gfx = makeGfx({
+            ctx, palette: this.palette, params,
+            paramsFor: rid => (rid === id ? params : this.paramsFor(rid)),
+            store: vs.store.get(id), peaks: this.peaks, stereo: this.stereo,
+            layout: L, phase: tm.phase, dpr: k, now: tm.now,
+            bench: (this.data && this.data.bench) || null,
+        });
+        // Its own store, so the node's smoothing and phases are untouched; tell
+        // the renderer when settings change, as the drawer does for the node.
+        const sigKey = JSON.stringify(params);
+        if (sigKey !== vs.sigKey) {
+            vs.sigKey = sigKey;
+            if (renderer.resize) { try { renderer.resize(gfx); } catch { /* next frame */ } }
+        }
+        ctx.save();
+        gfx.backdrop = false;
+        if (renderer.backdrop === true) {
+            try { gfx.backdrop = drawBackdrop(gfx, rect, sig, this._bgLoaded); } catch { /* logged by the node */ }
+        }
+        try { renderer.frame(gfx, rect, sig); }
+        catch (e) { if (!vs.warned) { vs.warned = true; console.warn("[NovaPlayer] video frame failed:", e); } }
+        ctx.restore();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        const o = vs.opts;
+        if (o.title || o.logo) {
+            drawOverlays(ctx, 0, 0, w, h, o, { recT: tm.recT, songName: this.data && this.data.filename, logoImg: vs.logoImg });
+        }
+        const f = fadeFactor(o, tm.recT, tm.songT, tm.dur);
+        if (f < 1) {
+            ctx.fillStyle = `rgba(0,0,0,${(1 - f).toFixed(4)})`;
+            ctx.fillRect(0, 0, w, h);
+        }
+        return f;
+    }
+
+    /** Per frame while recording in real time: follow the song, and draw the frame. */
     _videoFrame(sig, L) {
         const v = this._video;
-        if (!v) return;
+        if (!v || v.offline) return;
         const t = this.engine.currentTime;
         // The song ended, or a looping song wrapped round to the start.
         if (this.engine.el.ended || (this.state.looping && t + 0.5 < v.lastT && v.lastT > 1)) {
@@ -502,44 +611,85 @@ export class PlayerHost {
         // Draw (and encode) at the file's frame rate, not the screen's.
         const nowMs = performance.now();
         if (!v.rec.due(nowMs)) return;
-
-        const id = v.view;
-        const renderer = getRenderer(id);
-        const ctx = v.rec.ctx;
-        const k = videoScale(v.rec.height, L.wfH);
-        const rect = { x: 0, y: 0, w: v.rec.width / k, h: v.rec.height / k };
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.globalAlpha = 1;
-        ctx.globalCompositeOperation = "source-over";
-        ctx.filter = "none";
-        ctx.fillStyle = this.palette.get("surface");
-        ctx.fillRect(0, 0, v.rec.width, v.rec.height);
-        ctx.setTransform(k, 0, 0, k, 0, 0);
-        if (!v.store.has(id)) v.store.set(id, {});
-        const gfx = makeGfx({
-            ctx, palette: this.palette, params: this.paramsFor(id),
-            paramsFor: rid => this.paramsFor(rid),
-            store: v.store.get(id), peaks: this.peaks, stereo: this.stereo,
-            layout: L, phase: this._phase, dpr: k,
-            now: this._frameNow || performance.now(),
-            bench: (this.data && this.data.bench) || null,
-        });
-        // Its own store, so the node's smoothing and phases are untouched; tell
-        // the renderer when settings change, as the drawer does for the node.
-        const sigKey = JSON.stringify(gfx.params);
-        if (sigKey !== v.sig) {
-            v.sig = sigKey;
-            if (renderer.resize) { try { renderer.resize(gfx); } catch { /* next frame */ } }
+        const dur = this.engine.duration || this.engine.el.duration || 0;
+        const f = this._drawVideoFrame(v, v.rec.ctx, v.rec.width, v.rec.height, sig, this.paramsFor(v.view), L,
+            { now: this._frameNow || nowMs, phase: this._phase, recT: v.rec.seconds, songT: t, dur });
+        if (v.audio?.gain) {
+            const g = v.audio.gain;
+            try { g.gain.setTargetAtTime(f, g.context.currentTime, 0.03); } catch { g.gain.value = f; }
         }
-        ctx.save();
-        gfx.backdrop = false;
-        if (renderer.backdrop === true) {
-            try { gfx.backdrop = drawBackdrop(gfx, rect, sig, this._bgLoaded); } catch { /* logged by the node */ }
-        }
-        try { renderer.frame(gfx, rect, sig); }
-        catch (e) { if (!v.warned) { v.warned = true; console.warn("[NovaPlayer] video frame failed:", e); } }
-        ctx.restore();
         v.rec.pushFrame(nowMs);
+    }
+
+    /**
+     * "Render faster than real time": the whole song, frame by frame, without
+     * playing it (core/offline-render.js). A recorded sequence that is playing
+     * when the render starts is replayed in it from the beginning.
+     */
+    async _renderOffline(opts, w, h, L) {
+        if (!offlineSupported()) {
+            return { ok: false, message: "This browser cannot render offline (no WebCodecs). Untick “Render faster than real time”." };
+        }
+        if (this.engine.idle || !(this.data && this.data.filename)) {
+            return { ok: false, message: "Offline render needs a song: run the workflow so the player has audio." };
+        }
+        const view = this.state.viewMode;
+        const renderer = getRenderer(view);
+        const abort = new AbortController();
+        const seq = this._player && this._player.id === view ? clonePlayer(this._player) : null;
+        const own = () => ({ ...defaultParams(view), ...config.rendererParams(view, this.state.overrides) });
+        const vs = { offline: true, abort, view, opts, store: new Map(), sigKey: "", logoImg: null,
+                     done: 0, total: 0, stage: "Loading the song", width: w, height: h, startedAt: performance.now() };
+        this._video = vs;
+        this.engine.pause();
+        this.markDirty();
+        this._syncPanelSoon();
+        const mbps = videoMbps(opts, w, h);
+        let lastUi = 0;
+        try {
+            vs.logoImg = await this._videoLogo(opts);
+            const blob = await renderOffline({
+                audioUrl: audioUrl(this.data.filename),
+                fps: opts.fps, width: w, height: h, mbps,
+                fftSize: this.engine.fftSize, smoothing: this.engine.smoothing,
+                analyserFps: 1000 / (this.engine.interval || 33.3),
+                wantFloatFreq: !!renderer.needs?.freqDb, stereo: this.stereo,
+                signal: abort.signal,
+                fade: opts.fade ? (t, dur) => fadeFactor(opts, t, t, dur) : null,
+                draw: async (ctx, sig, t, i, dur) => {
+                    vs.stage = "Rendering";
+                    if (seq) seq.tick(t * 1000);
+                    const params = seq ? { ...own(), ...seq.params } : own();
+                    const tm = { now: 1e6 + t * 1000, phase: t * 60 * 0.07, recT: t, songT: t, dur };
+                    // Offline there is time to wait for every background frame.
+                    for (let tries = 0; tries < 150; tries++) {
+                        this._drawVideoFrame(vs, ctx, w, h, sig, params, L, tm);
+                        if (renderer.backdrop !== true || backdropSettled(vs.store.get(view), params)) break;
+                        await new Promise(r => setTimeout(r, 12));
+                    }
+                },
+                onProgress: (done, total) => {
+                    vs.done = done; vs.total = total;
+                    const now = performance.now();
+                    if (now - lastUi > 250) { lastUi = now; this.markDirty(); this._syncPanelSoon(); }
+                },
+            });
+            vs.stage = "Saving";
+            this._syncPanelSoon();
+            const name = videoFileName(this.data && this.data.filename, view, "webm");
+            const res = await this._deliverVideo(blob, name, opts, "Rendered", vs.total / opts.fps);
+            this.panel.notify?.(res.message, res.ok ? "ok" : "error");
+            return res;
+        } catch (e) {
+            const cancelled = e && (e.name === "AbortError" || abort.signal.aborted);
+            const res = { ok: false, message: cancelled ? "Render cancelled" : `Render failed: ${e.message || e}` };
+            this.panel.notify?.(res.message, cancelled ? "" : "error");
+            return res;
+        } finally {
+            if (this._video === vs) this._video = null;
+            this.markDirty();
+            this._syncPanelSoon();
+        }
     }
 
     /** Settings changed from outside the drawer (playback): let buffers catch up. */
@@ -584,14 +734,19 @@ export class PlayerHost {
     /** "● REC 1:23" in the badge row while a video is being recorded. */
     _drawRecBadge(ctx, L) {
         const v = this._video;
-        const s = Math.floor(v.rec.seconds);
-        const text = `${v.rec.state === "paused" ? "❚❚" : "●"} REC ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+        let text;
+        if (v.offline) {
+            text = `● RENDER ${v.total ? Math.floor(100 * v.done / v.total) : 0}%`;
+        } else {
+            const s = Math.floor(v.rec.seconds);
+            text = `${v.rec.state === "paused" ? "❚❚" : "●"} REC ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+        }
         ctx.save();
         ctx.font = "bold 10px sans-serif";
         ctx.textAlign = "right";
         ctx.textBaseline = "alphabetic";
         // Blink while recording, steady while paused.
-        const on = v.rec.state === "paused" || Math.floor(performance.now() / 600) % 2 === 0;
+        const on = v.offline || v.rec.state === "paused" || Math.floor(performance.now() / 600) % 2 === 0;
         ctx.fillStyle = on ? "#ff3b4e" : "rgba(255,59,78,0.45)";
         ctx.fillText(text, L.w - 12, 20);
         ctx.restore();
@@ -735,6 +890,16 @@ export class PlayerHost {
         if (this._video) {
             try { this._videoFrame(sig, L); } catch (e) { console.warn("[NovaPlayer] video export:", e); }
             if (this._video) this._drawRecBadge(ctx, L);
+        } else if (this.state.panelOpen && this.state.openSection === "video") {
+            // A preview of the video's title and logo while their settings are open.
+            const o = this.videoOptions();
+            if (o.title || o.logo) {
+                try {
+                    drawOverlays(ctx, rect.x, rect.y, rect.w, rect.h, o, {
+                        recT: 1, songName: this.data && this.data.filename,
+                        logoImg: o.logo && o.logoImage ? getImage(o.logoImage, this._bgLoaded) : null });
+                } catch (e) { /* a bad logo must not break the player */ }
+            }
         }
 
         if (sig.clip) chrome.drawClipLed(ctx, L, palette);
@@ -1208,6 +1373,7 @@ export class PlayerHost {
             bgFrameIndex: () => this._storeFor(this.state.viewMode)?.bdSeqIndex ?? -1,
             // Video export — see core/video-export.js.
             videoSizes: () => VIDEO_SIZES,
+            songName: () => titleText({ titleText: "" }, self.data && self.data.filename),
             videoOptions: () => self.videoOptions(),
             videoSetOptions: (patch) => self.videoSetOptions(patch),
             videoState: () => self.videoState(),

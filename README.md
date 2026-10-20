@@ -384,6 +384,14 @@ resolution however small the node is. It records in real time, so a 3-minute
 song takes 3 minutes; pausing the song pauses the recording. MP4 (H.264) in
 Chrome, Edge and the ComfyUI desktop app; WebM in Firefox.
 
+Optional extras, each a toggle: **fade in/out**, a **title and artist**
+overlay, a **logo** in a corner, **4K** and a **YouTube** quality setting,
+saving straight into **ComfyUI's output folder**, and **Render faster than
+real time**: the whole song rendered frame by frame without playing it, no
+dropped frames, as a WebM. For image-sequence backgrounds: **ping-pong**
+loops, **blending** between frames, **a new frame on each beat**, and a
+**Ken Burns** slow zoom and pan.
+
 ---
 
 ## Renderers, themes and tested versions

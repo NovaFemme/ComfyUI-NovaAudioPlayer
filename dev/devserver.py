@@ -33,6 +33,7 @@ try:
     from nova_player.config_manager import NovaConfigManager
     from nova_player.sequences import SequenceStore
     from nova_player.backgrounds import BackgroundStore
+    from nova_player.videos import VideoStore, MAX_BYTES as VIDEO_MAX_BYTES
 except ModuleNotFoundError as e:
     sys.exit(
         f"Could not import nova_player from {ROOT}\n"
@@ -59,6 +60,12 @@ sequences = SequenceStore(SEQ_ROOT)
 BG_ROOT = os.environ.get("NOVA_BACKGROUNDS_DIR") or os.path.join(
     tempfile.gettempdir(), "nova_dev_backgrounds")
 backgrounds = BackgroundStore(BG_ROOT)
+VIDEO_ROOT = os.environ.get("NOVA_VIDEOS_DIR") or os.path.join(
+    tempfile.gettempdir(), "nova_dev_videos")
+videos = VideoStore(VIDEO_ROOT)
+# Songs for /nova_player/audio/<name> (the offline video render fetches the
+# whole file): a plain folder, names basenamed. NOVA_DEV_AUDIO overrides.
+AUDIO_ROOT = os.environ.get("NOVA_DEV_AUDIO") or os.path.join(tempfile.gettempdir(), "nova_dev_audio")
 
 
 def _seq_parts(path):
@@ -76,6 +83,19 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         pass
 
     def do_GET(self):
+        if self.path.startswith("/nova_player/audio/"):
+            name = os.path.basename(unquote(self.path.split("?", 1)[0][len("/nova_player/audio/"):]))
+            path = os.path.join(AUDIO_ROOT, name)
+            if not name or name.startswith(".") or not os.path.isfile(path):
+                return self._json({"status": "error", "message": "Not found"}, 404)
+            with open(path, "rb") as f:
+                body = f.read()
+            self.send_response(200)
+            self.send_header("Content-Type", "audio/wav")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if self.path.startswith("/nova_player/backgrounds/file/"):
             name = unquote(self.path.split("?", 1)[0][len("/nova_player/backgrounds/file/"):])
             ok, res = backgrounds.resolve(name)
@@ -136,6 +156,29 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
     def do_POST(self):
         length = int(self.headers.get("Content-Length") or 0)
+        if self.path.startswith("/nova_player/videos"):
+            from urllib.parse import urlparse, parse_qs
+            name = (parse_qs(urlparse(self.path).query).get("name") or [None])[0]
+            ok, res = videos.target(name)
+            if not ok:
+                self.rfile.read(length)
+                return self._json({"status": "error", "message": res}, 400)
+            path, temp, final = res
+            if length <= 0 or length > VIDEO_MAX_BYTES:
+                self.rfile.read(length)
+                return self._json({"status": "error", "message": "Empty upload" if length <= 0 else "File too large"}, 400)
+            left = length
+            with open(temp, "wb") as f:
+                while left > 0:
+                    chunk = self.rfile.read(min(left, 1 << 20))
+                    if not chunk:
+                        break
+                    f.write(chunk); left -= len(chunk)
+            ok, msg = videos.finish(temp, path)
+            if not ok:
+                videos.discard(temp)
+                return self._json({"status": "error", "message": msg}, 409)
+            return self._json({"status": "success", "name": final, "path": path, "bytes": length})
         raw = self.rfile.read(length) if length else b"{}"
         try:
             payload = json.loads(raw or b"{}")

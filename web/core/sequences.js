@@ -248,3 +248,13 @@ export class SequencePlayer {
         return changed;
     }
 }
+
+/**
+ * A fresh copy of a player, from its start: the offline video render replays
+ * a sequence on its own clock without disturbing the one playing live.
+ */
+export function clonePlayer(p) {
+    const c = Object.create(Object.getPrototypeOf(p));
+    Object.assign(c, p, { params: {}, pass: 0, idx: 0, passStart: null, done: false, _elapsed: 0 });
+    return c;
+}

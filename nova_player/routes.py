@@ -28,6 +28,7 @@ Route map (all under the /nova_player/ namespace the node already owns):
     GET    /nova_player/backgrounds/file/{name}     one image
     GET    /nova_player/backgrounds/seq/{folder}    frame names of an image sequence
     GET    /nova_player/backgrounds/seq/{folder}/{name}  one frame
+    POST   /nova_player/videos?name=...             save a recorded video to output/
 """
 
 import io
@@ -39,6 +40,7 @@ import folder_paths
 from .config_manager import manager
 from .sequences import store as sequence_store
 from .backgrounds import store as background_store
+from .videos import store as video_store, MAX_BYTES as VIDEO_MAX_BYTES
 from .peaks_cache import get_cached_peaks, cache_peaks, read_peaks_sidecar
 
 logger = logging.getLogger("NovaAudioPlayer")
@@ -419,6 +421,38 @@ def register_routes() -> bool:
         # instead of revalidating each one. ↻ in the drawer busts this.
         return web.FileResponse(path, headers={"Content-Type": mime,
                                                "Cache-Control": "max-age=600"})
+
+    # ------------------------------------------------------------------
+    # Save as video → ComfyUI's output folder. See videos.py.
+    # ------------------------------------------------------------------
+
+    @routes.post("/nova_player/videos")
+    async def save_video(request):
+        ok, result = video_store.target(request.query.get("name"))
+        if not ok:
+            return web.json_response({"status": "error", "message": result}, status=400)
+        path, temp, final = result
+        size = 0
+        try:
+            with open(temp, "wb") as f:
+                # Streamed in pieces: a 4K video is far bigger than aiohttp's
+                # request size limit, which only applies to read()/post().
+                async for chunk in request.content.iter_chunked(1 << 20):
+                    size += len(chunk)
+                    if size > VIDEO_MAX_BYTES:
+                        raise ValueError("File too large")
+                    f.write(chunk)
+        except Exception as e:
+            video_store.discard(temp)
+            return web.json_response({"status": "error", "message": str(e)}, status=400)
+        if size == 0:
+            video_store.discard(temp)
+            return web.json_response({"status": "error", "message": "Empty upload"}, status=400)
+        ok, msg = video_store.finish(temp, path)
+        if not ok:
+            video_store.discard(temp)
+            return web.json_response({"status": "error", "message": msg}, status=409)
+        return web.json_response({"status": "success", "name": final, "path": path, "bytes": size})
 
     logger.info("[NovaAudioPlayer] Routes registered")
     return True

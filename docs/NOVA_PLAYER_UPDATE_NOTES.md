@@ -23,6 +23,8 @@ The end-user guide is separate: `docs/NOVA_PLAYER_USER_GUIDE.md`.
 | **Halo settings** | 24 settings: reaction, spikes, ring shape and tilt, motion (Spin / Rotate (3D) / Spin + rotate / Off, separate speeds), 3D depth, pulse, bubbles. Colour pickers for spikes, tips, ring and bubbles |
 | **Recorded sequences** | Record yourself changing a decorative view's settings, replay it once, N times or looped. A standard feature any renderer opts into with one line |
 | **Background images** | A picture from a folder behind a decorative view, off by default, with its own music-driven effects: bass zoom pulse, blur, darken, saturation, vignette, beat flash, bass shake, drift, rotate, colour cycle. A standard feature any renderer opts into with `backdrop: true` (added 18 Oct) |
+| **Video & sequence extras (20 Oct)** | All optional toggles. Video: fade in/out (picture + sound), title + artist overlay, logo, 4K, YouTube quality preset, save to ComfyUI output, **render faster than real time** (WebCodecs → WebM, every frame). Sequences: ping-pong, blend between frames, next frame on each beat, Ken Burns; Playback fps down to 0.1; Speed follows music. No black first frame in recordings |
+| **Drawer cards (20 Oct)** | Settings grouped into rounded, coloured cards inside each section (`group` on params) |
 | **Ribbon view** | A 14th view, decorative: a 3D dotted wave that fans into a twisting ribbon, coloured purple → pink → pale yellow. Sequences, background image and video export like Halo (added 18 Oct) |
 | **Save as video** | Record the active view with the song into an MP4/WebM file (720p–1440p, square, vertical; 24/30/60 fps), saved automatically when the song ends. Every view (added 18 Oct) |
 | **Shake vibrate** | Background setting that turns the bass shake into a buzzing vibration (added 18 Oct) |
@@ -168,6 +170,7 @@ Base: `1d7a4c1`. Apply in this order (each was delivered as a `git am` patch).
 | 11 | Sequences: clock follows the song; drawer keeps its dragged width | host, panel |
 | 12 | Settings drawer: modern controls, visible scrollbar, Display section | panel |
 
+| 18–21 | (on the 2.7.0 base) streaming fix; Speed follows music + first-frame fix; video and sequence extras, offline render, drawer cards | backdrop, video-export, offline-render (new), webm-muxer (new), videos.py (new), routes, host, engine, panel |
 | 17 | Add Ribbon: a decorative 3D dotted-wave view | `renderers/ribbon.js` (new), registry, defaults, panel labels, docs counts |
 | 16 | Shake vibrate; Save as video | `core/video-export.js` (new), host, engine, state, panel, backdrop |
 | 15 | Background image sequences: numbered frames played with the song, loop | backgrounds.py, routes, `core/backdrop.js`, host, panel |
@@ -309,10 +312,11 @@ drawer.
 - Sequences record settings only, not colours.
 - Background images: no upload button (files go in the folder by hand); one
   image or sequence per node; video files not supported (use frames).
-- Save as video: real time only (no faster-than-real-time render); the
-  browser download is the only destination (no "save to ComfyUI output");
-  frames freeze if the tab is hidden; the whole file is held in memory until
-  saved. Headless/plain Chromium has no H.264 encoder, so the tests see WebM.
+- Save as video: the offline render writes WebM only (VP9/VP8 + Opus; no
+  MP4 muxer); it needs WebCodecs. Real-time recording holds the file in
+  memory until saved; frames freeze if its tab is hidden.
+- **Restart ComfyUI once** after the 20 Oct update: Save to ComfyUI output is
+  a new route (`POST /nova_player/videos`).
 - Looped playback snaps back to the start snapshot at each pass; there is no
   crossfade.
 - Not built: autoplay a sequence when audio starts; remembering the selected

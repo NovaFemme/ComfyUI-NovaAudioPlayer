@@ -39,29 +39,152 @@ export const VIDEO_SIZES = {
     "720p":   { label: "720p", wh: [1280, 720] },
     "1080p":  { label: "1080p", wh: [1920, 1080] },
     "1440p":  { label: "1440p", wh: [2560, 1440] },
+    "2160p":  { label: "4K", wh: [3840, 2160] },
     square:   { label: "Square", wh: [1080, 1080] },
     vertical: { label: "Vertical", wh: [1080, 1920] },
 };
 
+export const TITLE_POSITIONS = ["bottom-left", "bottom-center", "top-left", "center"];
+export const LOGO_CORNERS = ["bottom-right", "top-right", "top-left", "bottom-left"];
+export const SAVE_TO = ["download", "output", "both"];
+
 export const DEFAULT_VIDEO = Object.freeze({
     size: "1080p",
     fps: 30,
-    mbps: 12,
+    mbps: 0,                 // 0 = YouTube's recommendation for the size and fps
     format: "auto",
     fromStart: true,
+    // Optional extras, all off by default.
+    offline: false,          // render faster than real time (WebM)
+    fade: false, fadeSec: 2,
+    title: false, titleText: "", artistText: "", titlePos: "bottom-left", titleHold: 8,
+    logo: false, logoImage: "", logoCorner: "bottom-right", logoSize: 12, logoOpacity: 0.8,
+    saveTo: "download",
 });
+
+const str = (v, max = 200) => (typeof v === "string" ? v.slice(0, max) : null);
+const num = (v, lo, hi) => (typeof v === "number" && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : null);
 
 /** Coerce saved options into range. */
 export function normaliseVideo(v) {
     const o = { ...DEFAULT_VIDEO };
-    if (v && typeof v === "object") {
-        if (typeof v.size === "string" && VIDEO_SIZES[v.size]) o.size = v.size;
-        if (v.fps === 24 || v.fps === 30 || v.fps === 60) o.fps = v.fps;
-        if (typeof v.mbps === "number" && Number.isFinite(v.mbps)) o.mbps = Math.max(2, Math.min(60, v.mbps));
-        if (v.format === "auto" || v.format === "mp4" || v.format === "webm") o.format = v.format;
-        if (typeof v.fromStart === "boolean") o.fromStart = v.fromStart;
-    }
+    if (!v || typeof v !== "object") return o;
+    if (typeof v.size === "string" && VIDEO_SIZES[v.size]) o.size = v.size;
+    if (v.fps === 24 || v.fps === 30 || v.fps === 60) o.fps = v.fps;
+    if (v.mbps === 0) o.mbps = 0;
+    else if (num(v.mbps, 2, 80) !== null) o.mbps = num(v.mbps, 2, 80);
+    if (v.format === "auto" || v.format === "mp4" || v.format === "webm") o.format = v.format;
+    for (const k of ["fromStart", "offline", "fade", "title", "logo"]) if (typeof v[k] === "boolean") o[k] = v[k];
+    if (num(v.fadeSec, 0.5, 10) !== null) o.fadeSec = num(v.fadeSec, 0.5, 10);
+    if (str(v.titleText) !== null) o.titleText = str(v.titleText);
+    if (str(v.artistText) !== null) o.artistText = str(v.artistText);
+    if (TITLE_POSITIONS.includes(v.titlePos)) o.titlePos = v.titlePos;
+    if (num(v.titleHold, 0, 600) !== null) o.titleHold = num(v.titleHold, 0, 600);
+    if (str(v.logoImage, 255) !== null) o.logoImage = str(v.logoImage, 255);
+    if (LOGO_CORNERS.includes(v.logoCorner)) o.logoCorner = v.logoCorner;
+    if (num(v.logoSize, 3, 40) !== null) o.logoSize = num(v.logoSize, 3, 40);
+    if (num(v.logoOpacity, 0.1, 1) !== null) o.logoOpacity = num(v.logoOpacity, 0.1, 1);
+    if (SAVE_TO.includes(v.saveTo)) o.saveTo = v.saveTo;
     return o;
+}
+
+/**
+ * Video bit rate in Mbit/s. 0 ("YouTube") = YouTube's recommended upload rate
+ * for the frame size and rate, with 50 % headroom: a real-time browser
+ * encoder needs more bits than an offline one for the same look, and YouTube
+ * re-encodes anyway, so too few bits is the only real mistake.
+ */
+export function videoMbps(o, w, h) {
+    if (o.mbps > 0) return o.mbps;
+    const short = Math.min(w, h), hi = o.fps > 30;
+    const rec = short >= 2160 ? (hi ? 68 : 45) : short >= 1440 ? (hi ? 24 : 16)
+              : short >= 1080 ? (hi ? 12 : 8) : short >= 720 ? (hi ? 7.5 : 5) : (hi ? 4 : 2.5);
+    return Math.round(rec * 1.5 * 10) / 10;
+}
+
+// ---------------------------------------------------------------------------
+// Overlays: fade, title, logo — drawn on top of the finished frame
+// ---------------------------------------------------------------------------
+
+/**
+ * Fade factor 0..1 for the picture and the sound. Fades in over the first
+ * fadeSec of the recording, and out over the song's last fadeSec when the
+ * song's length is known.
+ *
+ * @param recT   seconds since the recording started
+ * @param songT  the song's playhead
+ * @param dur    the song's length (0 = unknown, no fade-out)
+ */
+export function fadeFactor(o, recT, songT, dur) {
+    if (!o.fade) return 1;
+    const f = Math.max(0.5, o.fadeSec || 2);
+    let k = Math.min(1, Math.max(0, recT / f));
+    if (dur > 0) k = Math.min(k, Math.max(0, (dur - songT) / f));
+    return k;
+}
+
+/** Title opacity at recT: in over 0.8 s, held, out over 1.2 s (titleHold 0 = always). */
+export function titleAlpha(o, recT) {
+    const fin = Math.min(1, Math.max(0, recT / 0.8));
+    if (!(o.titleHold > 0)) return fin;
+    const out = 1 - Math.min(1, Math.max(0, (recT - o.titleHold) / 1.2));
+    return Math.min(fin, out);
+}
+
+/** The title to show: the typed one, else the song's file name without its extension. */
+export function titleText(o, songName) {
+    const typed = (o.titleText || "").trim();
+    if (typed) return typed;
+    return String(songName || "").split(/[\\/]/).pop().replace(/\.[^.]+$/, "").replace(/[_]+/g, " ").trim();
+}
+
+/**
+ * Draw the title and the logo into a rectangle (the whole frame for a video,
+ * the visualisation for the node's preview). Pixel units; the caller has
+ * reset any transform.
+ *
+ * @param s  { recT, songName, logoImg }
+ */
+export function drawOverlays(ctx, x, y, w, h, o, s) {
+    const m = Math.round(h * 0.05);
+    if (o.logo && s.logoImg && (s.logoImg.naturalWidth || s.logoImg.width)) {
+        const iw = s.logoImg.naturalWidth || s.logoImg.width, ih = s.logoImg.naturalHeight || s.logoImg.height;
+        const lw = Math.max(8, w * (o.logoSize || 12) / 100), lh = lw * ih / iw;
+        const right = o.logoCorner.endsWith("right"), bottom = o.logoCorner.startsWith("bottom");
+        const lx = right ? x + w - m - lw : x + m, ly = bottom ? y + h - m - lh : y + m;
+        ctx.save();
+        ctx.globalAlpha = o.logoOpacity ?? 0.8;
+        ctx.drawImage(s.logoImg, lx, ly, lw, lh);
+        ctx.restore();
+    }
+    if (o.title) {
+        const a = titleAlpha(o, s.recT ?? 1);
+        const title = titleText(o, s.songName), artist = (o.artistText || "").trim();
+        if (a > 0.004 && (title || artist)) {
+            const ts = Math.max(10, Math.round(h * 0.06)), as = Math.max(8, Math.round(h * 0.036));
+            const font = '"Segoe UI", "Helvetica Neue", Arial, sans-serif';
+            const centre = o.titlePos === "bottom-center" || o.titlePos === "center";
+            const top = o.titlePos === "top-left";
+            const block = (title ? ts : 0) + (artist ? as * 1.35 : 0);
+            let ty = top ? y + m + ts : o.titlePos === "center" ? y + h / 2 - block / 2 + ts : y + h - m - (artist ? as * 1.35 : 0);
+            const tx = centre ? x + w / 2 : x + m;
+            ctx.save();
+            ctx.globalAlpha = a;
+            ctx.textAlign = centre ? "center" : "left";
+            ctx.textBaseline = "alphabetic";
+            ctx.shadowColor = "rgba(0,0,0,0.75)";
+            ctx.shadowBlur = Math.round(ts * 0.35);
+            ctx.shadowOffsetY = Math.round(ts * 0.06);
+            ctx.fillStyle = "#ffffff";
+            if (title) { ctx.font = `700 ${ts}px ${font}`; ctx.fillText(title, tx, ty, w - 2 * m); }
+            if (artist) {
+                ctx.font = `500 ${as}px ${font}`;
+                ctx.fillStyle = "rgba(255,255,255,0.86)";
+                ctx.fillText(artist, tx, ty + (title ? as * 1.35 : 0), w - 2 * m);
+            }
+            ctx.restore();
+        }
+    }
 }
 
 // H.264 + AAC: the MP4 that plays everywhere (QuickTime, phones, editors).
@@ -160,7 +283,7 @@ export class VideoRecording {
         this.hasAudio = !!(o.audio && o.audio.getAudioTracks().length);
         this.rec = new MediaRecorder(stream, {
             mimeType: o.mime,
-            videoBitsPerSecond: Math.round(o.mbps * 1e6),
+            videoBitsPerSecond: Math.round((o.mbps || 12) * 1e6),
             audioBitsPerSecond: 192000,
         });
         this.rec.ondataavailable = e => {
