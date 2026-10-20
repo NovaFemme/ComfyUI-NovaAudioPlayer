@@ -77,16 +77,46 @@ const R = await p.evaluate(async ({ NUM, BW, STILL }) => {
     gfx.store = {}; await at(gfx, 0.05, s => s.bdSeqNext); out.blendStart = px();
     gfx.params.bgBlend = false; gfx.store = {}; await at(gfx, 0.25, s => s.bdSeqShown === 0); out.noBlend = px(); }
 
-  // -- beat step -----------------------------------------------------------------
-  { const gfx = { ctx, store: {}, now: 0, dpr: 1, params: { ...base, bgSource: "sequence", bgFolder: NUM, bgFps: 24, bgLoop: true, bgBeatStep: true } };
-    let t = 0; const step = (freq, n) => { for (let i = 0; i < n; i++) { gfx.now += 1000 / 60; t += 1 / 60; bd.drawBackdrop(gfx, rect, { currentTime: t, playing: true, freq, sampleRate: 48000 }); } };
-    step(quiet, 120);
-    const before = gfx.store.bdBeats || 0;
-    for (let k = 0; k < 8; k++) { step(loud, 6); step(quiet, 24); }     // eight kicks, 0.5 s apart
-    out.beats = (gfx.store.bdBeats || 0) - before;
-    out.beatPos = gfx.store.bdSeqPos;
-    const held = gfx.store.bdSeqPos; step(quiet, 120); out.beatHeld = gfx.store.bdSeqPos === held;
-    out.beatIgnoresTime = t * 24 > 100 && gfx.store.bdSeqPos < 20; }
+  // -- move on the beat -----------------------------------------------------------
+  // Kicks 0.5 s apart (120 bpm). The position is sampled every 1/60 s.
+  const beatRun = (params, pattern) => {
+    const gfx = { ctx, store: {}, now: 0, dpr: 1, params: { ...base, bgSource: "sequence", bgFolder: NUM, bgLoop: true, bgBeatStep: true, ...params } };
+    let t = 0; const trace = [];
+    const step = (freq, n, playing = true) => { for (let i = 0; i < n; i++) { gfx.now += 1000 / 60; if (playing) t += 1 / 60;
+      bd.drawBackdrop(gfx, rect, { currentTime: t, playing, freq, sampleRate: 48000 }); trace.push(gfx.store.bdSeqPos); } };
+    pattern(step, gfx);
+    return { trace, store: gfx.store };
+  };
+  const kicks = (step, n) => { for (let k = 0; k < n; k++) { step(loud, 6); step(quiet, 24); } };
+  { // A video clip at 24 fps, default speed between beats (35 %).
+    const r = beatRun({ bgFps: 24 }, (step, gfx) => { step(quiet, 60); gfx.mark = gfx.store.bdBeats || 0; kicks(step, 12); gfx.after = gfx.store.bdBeats || 0; });
+    const tr = r.trace, n0 = 60;
+    out.beatCount = r.store.bdBeats;
+    out.beatIv = r.store.bdBeatIv;
+    // Over the 12 kicks (6 s) it moves about as far as 24 fps would.
+    out.beatDist = tr[tr.length - 1] - tr[n0];
+    // Within a beat: speed just after the kick vs. late in the gap.
+    const v = (i, k = 4) => (tr[i + k] - tr[i]) * 60 / k;
+    const last = n0 + 30 * 10;                      // the 11th kick
+    out.beatFast = v(last + 1); out.beatSlow = v(last + 22);
+    out.beatMono = tr.every((x, i) => i === 0 || x >= tr[i - 1] - 1e-9);
+    // The largest single-frame jump: no sudden leaps.
+    out.beatMaxStep = Math.max(...tr.slice(n0).map((x, i, a) => i ? x - a[i - 1] : 0));
+  }
+  { // Beats stop: never freezes, speeds up to the normal rate.
+    const r = beatRun({ bgFps: 24, bgBeatRest: 0 }, step => { step(quiet, 60); kicks(step, 6); step(quiet, 180); });
+    const tr = r.trace, e = tr.length - 1;
+    out.gapSpeed = (tr[e] - tr[e - 30]) * 2;          // frames/s over the last 0.5 s
+    out.gapMoved = tr[e] - tr[e - 150] > 10;
+  }
+  { // A slow set of stills (1 fps): still one frame per beat.
+    const r = beatRun({ bgFps: 1, bgBeatRest: 0 }, step => { step(quiet, 60); kicks(step, 8); });
+    out.slowPos = r.trace[r.trace.length - 1];
+  }
+  { // Paused: holds.
+    const r = beatRun({ bgFps: 24 }, step => { step(quiet, 30); kicks(step, 4); step(quiet, 60, false); });
+    const tr = r.trace; out.pauseHeld = tr[tr.length - 1] === tr[tr.length - 50];
+  }
 
   // -- Ken Burns -------------------------------------------------------------------
   const still = async (kb) => {
@@ -121,9 +151,14 @@ ck("without it the loop wraps (3.5 s → 5)", R.wrapIdx === 5, String(R.wrapIdx)
 ck("blend: halfway between white and black is grey", R.blendMid.every(v => v > 90 && v < 165), J(R.blendMid));
 ck("…mostly the first frame early on", R.blendStart.every(v => v > 200), J(R.blendStart));
 ck("…and a hard cut without it", R.noBlend.every(v => v > 250), J(R.noBlend));
-ck("beat step: one frame per kick", R.beats >= 7 && Math.abs(R.beatPos - (R.beats - 1) - 1) < 1.01, `${R.beats} beats → position ${R.beatPos}`);
-ck("…holds in silence", R.beatHeld);
-ck("…and ignores the song clock and fps", R.beatIgnoresTime);
+ck("move on the beat: kicks are counted and the tempo measured (0.5 s)", R.beatCount >= 11 && Math.abs(R.beatIv - 0.5) < 0.06, `${R.beatCount} beats, ${R.beatIv?.toFixed(3)} s`);
+ck("…moves about as far as Playback fps over the song (6 s × 24 fps ≈ 144)", R.beatDist > 115 && R.beatDist < 175, R.beatDist.toFixed(1));
+ck("…surges after a beat, glides between beats", R.beatFast > 2.5 * R.beatSlow && R.beatSlow > 3, `${R.beatFast.toFixed(1)} → ${R.beatSlow.toFixed(1)} frames/s`);
+ck("…never stands still between beats", R.beatSlow > 0);
+ck("…only ever moves forward, without big leaps", R.beatMono && R.beatMaxStep < 3.5, `largest step ${R.beatMaxStep.toFixed(2)} frames`);
+ck("…when the beats stop it keeps moving, back to the normal speed", R.gapMoved && R.gapSpeed > 18, `${R.gapSpeed.toFixed(1)} frames/s`);
+ck("…a slow set of stills still changes on every beat", R.slowPos > 6 && R.slowPos < 10.5, R.slowPos.toFixed(2));
+ck("…pausing holds it", R.pauseHeld);
 ck("Ken Burns moves a still picture", R.kbMoves);
 ck("…which stays still without it", R.kbOffStill);
 ck("…moves through each sequence frame", R.kbFrac[0] < 0.2 && R.kbFrac[1] > 0.8, J(R.kbFrac));

@@ -54,7 +54,8 @@ export const BACKDROP_PARAMS = {
     bgLoop:     { group: "Sequence", type: "toggle", default: true, label: "Loop the sequence", section: S },
     bgPingPong: { group: "Sequence", type: "toggle", default: false, label: "Ping-pong (forward, then back)", section: S },
     bgBlend:    { group: "Sequence", type: "toggle", default: false, label: "Blend between frames", section: S },
-    bgBeatStep: { group: "Sequence", type: "toggle", default: false, label: "Next frame on each beat", section: S },
+    bgBeatStep: { group: "Sequence", type: "toggle", default: false, label: "Move on the beat", section: S },
+    bgBeatRest: { group: "Sequence", type: "range", min: 0, max: 100, step: 5, default: 35, label: "Speed between beats (%)", section: S },
     bgFpsReact: { group: "Sequence", type: "range", min: 0, max: 60, step: 1, default: 0, label: "Speed follows music (±%)", section: S },
     bgFit:      { group: "Look", type: "select", default: "cover", label: "Fit", section: S,
                   options: [{ value: "cover", label: "Fill (crop)" },
@@ -264,12 +265,47 @@ function sequenceImage(store, p, sig, onReady, decodeW, songTime) {
         store.bdPos = store.bdPosT = undefined;
         store.bdRate = 1;
     }
-    // "Next frame on each beat": the position is the number of beats heard
-    // (counted by the bass follower), easing into each new frame over a
-    // quarter second when blending.
+    // "Move on the beat": the sequence keeps moving and surges forward on
+    // every beat, instead of standing still between beats (which looked
+    // stuck, above all with a video clip, or when a quiet part had no beat
+    // the follower could hear).
+    //
+    //  * Each beat moves the sequence on by as many frames as Playback fps
+    //    would in one beat (the tempo is measured from the beats), and never
+    //    less than one frame, so a slow set of stills still changes on every
+    //    beat.
+    //  * "Speed between beats" is the share of that kept as a steady glide;
+    //    the rest arrives as a surge right after the beat, fast at first and
+    //    easing out, like a camera push.
+    //  * When the beats stop (a break, a quiet intro), the glide speeds up to
+    //    the normal rate within a second, so the picture never freezes.
+    //
+    // The position is driven by the song's clock, so pausing holds it and an
+    // offline render moves exactly like playback.
     if (p.bgBeatStep) {
-        const since = store.bdSince ?? 1;
-        pos = Math.max(0, (store.bdBeats || 0) - 1 + (p.bgBlend ? Math.min(1, since / 0.25) : 1));
+        const d = store.bdBtT === undefined ? null : songTime - store.bdBtT;
+        store.bdBtT = songTime;
+        const beats = store.bdBeats || 0;
+        if (store.bdBtPos === undefined) { store.bdBtPos = 0; store.bdBtDebt = 0; store.bdBtSeen = beats; }
+        const iv = Math.max(0.25, Math.min(1.5, store.bdBeatIv ?? 0.5));
+        const perBeat = Math.max(1, fps * iv);
+        const rest = Math.max(0, Math.min(100, p.bgBeatRest ?? 35)) / 100;
+        const fresh = beats - store.bdBtSeen;
+        store.bdBtSeen = beats;
+        if (fresh > 0) store.bdBtDebt = Math.min(3 * perBeat, store.bdBtDebt + Math.min(fresh, 2) * (1 - rest) * perBeat);
+        if (d !== null && d > 0 && d <= 1) {
+            const tau = Math.min(0.16, 0.3 * iv);
+            const surge = store.bdBtDebt * (1 - Math.exp(-d / tau));
+            store.bdBtDebt -= surge;
+            const full = perBeat / iv;
+            const since = store.bdSince ?? 1;
+            const gap = Math.max(0, Math.min(1, (since - 1.6 * iv) / 1));
+            const glide = full * (rest + (1 - rest) * gap);
+            store.bdBtPos += surge + glide * d;
+        }
+        pos = store.bdBtPos;
+    } else {
+        store.bdBtPos = store.bdBtT = undefined;
     }
     if (!(n > 0)) return null;
     // Linear frame number → file index. Loop wraps; ping-pong runs
@@ -457,6 +493,14 @@ function follow(store, sig, dt, gain) {
     store.bdAvg = avg + (rel - avg) * (dt > 0 ? 1 - Math.pow(0.5, dt / 0.6) : 0);
     store.bdSince = (store.bdSince ?? 1) + dt;
     if (rel - avg > 0.28 && store.bdSince > 0.18) {
+        // The tempo, for "Move on the beat": a running average of the time
+        // between beats. Only gaps that can be a tempo (50–240 bpm) count, so
+        // the silence before the first beat, a break or a missed beat does
+        // not make it think the song is slow.
+        if (sig.playing !== false && store.bdSince >= 0.25 && store.bdSince <= 1.2) {
+            const iv = store.bdBeatIv ?? store.bdSince;
+            store.bdBeatIv = iv + (store.bdSince - iv) * 0.3;
+        }
         store.bdFlash = 1; store.bdSince = 0;
         if (sig.playing !== false) store.bdBeats = (store.bdBeats || 0) + 1;    // "Next frame on each beat"
     }

@@ -389,7 +389,7 @@ overlay with its own font, size and colour, a **logo** in a corner, **4K** and a
 saving straight into **ComfyUI's output folder**, and **Render faster than
 real time**: the whole song rendered frame by frame without playing it, no
 dropped frames, as a WebM. For image-sequence backgrounds: **ping-pong**
-loops, **blending** between frames, **a new frame on each beat**, and a
+loops, **blending** between frames, **movement that surges on each beat**, and a
 **Ken Burns** slow zoom and pan.
 
 ---

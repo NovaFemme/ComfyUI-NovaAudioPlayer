@@ -583,8 +583,13 @@ back to its first frames. `dev/tests/seqstreamtest.mjs` covers both.
 number to 0 … n−1 … 1 (period 2n−2); `bgBlend` draws the next frame over the
 current one with alpha = the fractional position (two bake slots in
 `baked()`, so the next frame's copy is reused when it becomes current);
-`bgBeatStep` replaces time × fps with the bass follower's beat count
-(`store.bdBeats`), easing in over 0.25 s when blending; `bgKenBurns` /
+`bgBeatStep` ("Move on the beat") accumulates the position on the song
+clock: each beat (`store.bdBeats`) adds (1 − `bgBeatRest`) × perBeat frames
+to a reservoir drained with an ease-out (τ = min(0.16 s, 0.3 × interval)),
+plus a steady glide of `bgBeatRest` × fps, rising to the full fps once no
+beat came for 1.6 intervals; perBeat = max(1, fps × interval), the interval
+an average of beat gaps between 0.25 and 1.2 s (`store.bdBeatIv`). Pausing
+holds it; offline renders move identically; `bgKenBurns` /
 `bgKenZoom` zoom 1+z/2 … 1+z and pan ±z/4 per frame across its visible time
 (direction hashed from the frame number; a single image swings over 20 s).
 "Never step back" is now judged on the linear frame number. `bgFps` goes

@@ -452,8 +452,15 @@ Optional extras in the same card, all off until you switch them on:
   of cutting. With a few images and a low **Playback fps** (it now goes down
   to 0.1, one image every 10 seconds) this turns stills into a smooth,
   dreamy animation.
-- **Next frame on each beat:** ignores Playback fps and steps to the next
-  image on every kick drum. With Blend on, each step is a quick crossfade.
+- **Move on the beat:** the sequence keeps playing at about **Playback fps**,
+  but bunches its movement onto the beat: on every kick it surges forward,
+  then eases back into a slower glide until the next one. **Speed between
+  beats** sets how much keeps moving between beats (35 % by default; 0 % =
+  still between beats, 100 % = steady, the beats do nothing). The tempo is
+  measured from the music. With a slow set of stills (a low Playback fps) it
+  still changes image on every beat. When the beats stop, in a break or a
+  quiet intro, it goes back to its normal speed within a second instead of
+  freezing. With Blend on the movement is smooth.
 
 Under the folder the drawer tells you how long your frames last, for example
 *1000 frames · 41.7 s at 24 frames/s · then loops*. Matching that to your song

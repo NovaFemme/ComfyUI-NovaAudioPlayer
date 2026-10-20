@@ -206,7 +206,7 @@ Optional (toggles): fade in/out; title + artist overlay (font, size and colour p
 backgrounds folder; 4K; Quality "YouTube" (recommended bit rate); Save to
 Downloads / ComfyUI output (`output/nova_player/videos/`) / both; **Render
 faster than real time** (whole song, every frame, WebM, needs WebCodecs).
-Image sequences add ping-pong, blend between frames, next frame on each beat
+Image sequences add ping-pong, blend between frames, move on the beat (surges on each beat, glides between)
 and Ken Burns. Settings in the drawer are grouped into coloured cards.
 
 ## Where settings are stored

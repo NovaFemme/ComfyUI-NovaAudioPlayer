@@ -1405,6 +1405,13 @@ export function createSettingsPanel(ctl) {
         const seqBox = card(g, "Sequence playback");
         seqBox.classList.add("nova-bg__seq");
         for (const k of ["bgFps", "bgFpsReact", "bgLoop", "bgPingPong", "bgBlend", "bgBeatStep"]) if (has(k)) seqBox.appendChild(paramRow(id, k, spec(k)));
+        if (has("bgBeatRest")) {
+            // Only meaningful with "Move on the beat".
+            const restRow = paramRow(id, "bgBeatRest", spec("bgBeatRest"));
+            restRow.title = "How fast the sequence keeps moving between beats, as a share of its speed; the rest comes as a push on each beat. 0 % = still between beats, 100 % = steady (beats do nothing)";
+            seqBox.appendChild(restRow);
+            syncers.push(() => { restRow.hidden = ctl.getParam(id, "bgBeatStep") !== true; });
+        }
         const fillFolders = () => fillSelect(seq.pick, folders, ctl.getParam(id, "bgFolder") || "",
             "No sequence folders yet", "— choose a folder —", it => `${it.name} (${it.frames} frames)`);
         seq.pick.onchange = () => {
@@ -1430,7 +1437,7 @@ export function createSettingsPanel(ctl) {
         };
 
         // -- effects, in cards by group (Look, Music, Motion) ----------------
-        const placed = new Set(["bgEnabled", "bgSource", "bgImage", "bgFolder", "bgFps", "bgFpsReact", "bgLoop", "bgPingPong", "bgBlend", "bgBeatStep"]);
+        const placed = new Set(["bgEnabled", "bgSource", "bgImage", "bgFolder", "bgFps", "bgFpsReact", "bgLoop", "bgPingPong", "bgBlend", "bgBeatStep", "bgBeatRest"]);
         const fxEntries = Object.entries(schema).filter(([key, sp]) => sp.section === "background" && !placed.has(key));
         const fxCards = [...groupedRows(g, id, fxEntries, "Effects").values()];
         fxCards.forEach(c => c.classList.add("nova-bg__effects"));
@@ -1466,7 +1473,7 @@ export function createSettingsPanel(ctl) {
             const beat = ctl.getParam(id, "bgBeatStep") === true;
             info.hidden = !count;
             if (count && beat) {
-                info.textContent = `${count} frames · one per beat${pp ? " · ping-pong" : ""}`;
+                info.textContent = `${count} frames · moves on the beat at about ${fps} frames/s${pp ? " · ping-pong" : ""}`;
             } else if (count) {
                 const sec = (pp ? 2 * count - 2 : count) / fps;
                 const len = sec >= 60 ? `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, "0")} min` : `${sec.toFixed(1)} s`;
