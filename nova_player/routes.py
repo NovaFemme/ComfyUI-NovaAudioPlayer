@@ -26,6 +26,7 @@ Route map (all under the /nova_player/ namespace the node already owns):
 
     GET    /nova_player/backgrounds                 list background images
     GET    /nova_player/backgrounds/file/{name}     one image
+    GET    /nova_player/backgrounds/file/{folder}/{name}  one image in a sub-folder
     GET    /nova_player/backgrounds/seq/{folder}    frame names of an image sequence
     GET    /nova_player/backgrounds/seq/{folder}/{name}  one frame
     POST   /nova_player/videos?name=...             save a recorded video to output/
@@ -393,7 +394,14 @@ def register_routes() -> bool:
 
     @routes.get("/nova_player/backgrounds/file/{name}")
     async def serve_background(request):
-        ok, result = background_store.resolve(request.match_info["name"])
+        return _background_file(request.match_info["name"])
+
+    @routes.get("/nova_player/backgrounds/file/{folder}/{name}")
+    async def serve_grouped_background(request):
+        return _background_file(f'{request.match_info["folder"]}/{request.match_info["name"]}')
+
+    def _background_file(name):
+        ok, result = background_store.resolve(name)
         if not ok:
             return web.json_response({"status": "error", "message": result},
                                      status=404 if result == "Not found" else 400)

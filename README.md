@@ -352,18 +352,24 @@ by themselves is a meter you cannot trust.
 
 Decorative views can show a picture behind them. It's off until you want it.
 Put your images (PNG, JPG, WebP or GIF) in
-**`ComfyUI/user/nova_player/backgrounds/`**, open the drawer's
+**`ComfyUI/user/nova_player/backgrounds/`** (or a sub-folder of it), open the drawer's
 **Halo · Background** section, press **↻** and pick one. Choosing an image
 switches it on.
 
 ![Halo over a background image](docs/images/guide/halo-background.png)
 
 Or play an **animation**: put a folder of numbered frames (`00001.png`,
-`00002.png` … `01000.png`) inside `backgrounds/`, set **Source** to
+`00002.png` … `01000.png`, or `name_01.png` …) inside
+**`ComfyUI/user/nova_player/sequences/`**, set **Source** to
 **Sequence** and pick the folder. The frames play in step with the song at the
 **Playback fps** you choose, pause when the song pauses, and **Loop** or hold
 the last frame when they run out. **Speed follows music** lets the animation
 run a little faster in the intense parts and slower in the quiet ones.
+
+Two samples come with the pack, so there is something to try at once: the
+picture **`sample/default_sample.png`** and the 12-frame sequence **`sample`**.
+They are read from the pack (`nova_player/samples/`); a folder of your own
+called `sample` takes their place.
 
 The picture has its own effects, separate from the view in front of it:
 **Bass zoom pulse** (the picture punches in on the kick), **Blur**, **Darken**,

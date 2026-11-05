@@ -12,7 +12,7 @@
  *   python3 dev/devserver.py --port 8731 &
  *   node dev/tests/bgseqtest.mjs
  *
- * Test frames are written into the devserver's backgrounds folder and removed
+ * Test frames are written into the devserver's sequences folder and removed
  * afterwards. Each frame is one flat colour whose red channel encodes its
  * index (index × 8), so a pixel read says which frame is on screen.
  */
@@ -41,7 +41,7 @@ const made = await p.evaluate(async () => {
   const short = []; for (let i = 0; i < 30; i++) short.push(frame(i, 64, 36));
   const tiny = frame(0, 8, 5);
   const list = await fetch("/nova_player/backgrounds").then(r => r.json());
-  return { folder: list.folder, short, tiny };
+  return { folder: list.seqFolder, short, tiny };
 });
 const dirShort = path.join(made.folder, SHORT), dirLong = path.join(made.folder, LONG);
 fs.mkdirSync(dirShort, { recursive: true }); fs.mkdirSync(dirLong, { recursive: true });

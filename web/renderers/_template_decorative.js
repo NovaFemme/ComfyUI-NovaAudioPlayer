@@ -43,7 +43,7 @@
  *     backdrop: true
  *
  * adds a "Background" section to the drawer: a picture from
- * ComfyUI/user/nova_player/backgrounds/ drawn BEHIND your renderer, with its
+ * ComfyUI/user/nova_player/backgrounds/ (or a sequence from .../sequences/) drawn BEHIND your renderer, with its
  * own effects (bass zoom pulse, blur, darken, vignette, beat flash, shake,
  * drift, rotate, colour cycle). It is off by default. host.js draws it before
  * calling your frame() and sets `gfx.backdrop = true` when it did, so:

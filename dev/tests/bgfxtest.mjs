@@ -26,7 +26,8 @@ await p.goto(`${BASE}/dev/harness.html`, { waitUntil: "networkidle" });
 
 const TAG = Date.now().toString(36);
 const NUM = `bgfx-num-${TAG}`, BW = `bgfx-bw-${TAG}`, STILL = `bgfx-still-${TAG}.png`;
-const folder = (await p.evaluate(() => fetch("/nova_player/backgrounds").then(r => r.json()))).folder;
+const roots = await p.evaluate(() => fetch("/nova_player/backgrounds").then(r => r.json()));
+const folder = roots.folder, seqFolder = roots.seqFolder;     // pictures / image sequences
 const made = await p.evaluate(() => {
   const mk = (fn, w = 64, h = 36) => { const c = document.createElement("canvas"); c.width = w; c.height = h; fn(c.getContext("2d"), w, h); return c.toDataURL("image/png").split(",")[1]; };
   const num = []; for (let i = 0; i < 30; i++) num.push(mk(x => { x.fillStyle = `rgb(${i * 8},90,160)`; x.fillRect(0, 0, 64, 36); }));
@@ -35,8 +36,8 @@ const made = await p.evaluate(() => {
   return { num, bw, still };
 });
 const write = (dir, list) => { fs.mkdirSync(dir, { recursive: true }); list.forEach((png, i) => fs.writeFileSync(path.join(dir, String(i + 1).padStart(5, "0") + ".png"), Buffer.from(png, "base64"))); };
-write(path.join(folder, NUM), made.num);
-write(path.join(folder, BW), made.bw);
+write(path.join(seqFolder, NUM), made.num);
+write(path.join(seqFolder, BW), made.bw);
 fs.writeFileSync(path.join(folder, STILL), Buffer.from(made.still, "base64"));
 
 const R = await p.evaluate(async ({ NUM, BW, STILL }) => {
@@ -137,8 +138,8 @@ const R = await p.evaluate(async ({ NUM, BW, STILL }) => {
   return out;
 }, { NUM, BW, STILL });
 
-fs.rmSync(path.join(folder, NUM), { recursive: true, force: true });
-fs.rmSync(path.join(folder, BW), { recursive: true, force: true });
+fs.rmSync(path.join(seqFolder, NUM), { recursive: true, force: true });
+fs.rmSync(path.join(seqFolder, BW), { recursive: true, force: true });
 fs.rmSync(path.join(folder, STILL), { force: true });
 await b.close();
 

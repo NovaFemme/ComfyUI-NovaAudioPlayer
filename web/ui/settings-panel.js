@@ -1346,7 +1346,7 @@ export function createSettingsPanel(ctl) {
             const pick = el("select", "nova-seq__pick nova-bg__pick");
             pick.title = title;
             const refresh = el("button", "nova-btn nova-btn--icon", "↻");
-            refresh.title = "Re-read the backgrounds folder";
+            refresh.title = key === "bgFolder" ? "Re-read the sequences folder" : "Re-read the backgrounds folder";
             refresh.setAttribute("aria-label", "Refresh image list");
             line.append(pick, refresh);
             const note = el("div", "nova-row__wide nova-seq__dim", "");
@@ -1358,15 +1358,25 @@ export function createSettingsPanel(ctl) {
             };
             return { row, pick, note };
         };
+        // Pictures in a sub-folder of backgrounds come under that folder's
+        // name; the samples shipped with the pack come last, marked.
         const fillSelect = (pick, list, cur, empty, choose, text) => {
             pick.replaceChildren();
             const none = el("option", null, list.length ? choose : empty);
             none.value = "";
             pick.appendChild(none);
+            const groups = new Map();
             for (const it of list) {
+                const label = it.group ? `${it.group}${it.sample ? " · included sample" : ""}`
+                                       : (it.sample ? "Included samples" : "");
+                let parent = pick;
+                if (label) {
+                    if (!groups.has(label)) { const og = el("optgroup"); og.label = label; groups.set(label, og); pick.appendChild(og); }
+                    parent = groups.get(label);
+                }
                 const o = el("option", null, text(it));
                 o.value = it.name;
-                pick.appendChild(o);
+                parent.appendChild(o);
             }
             // A saved choice whose file has gone stays visible, marked.
             if (cur && !list.some(i => i.name === cur)) {
@@ -1386,7 +1396,7 @@ export function createSettingsPanel(ctl) {
         const img = pickerRow("bgImage", "nova-bg__img", "Images in the backgrounds folder");
         pic.appendChild(img.row);
         const fillImages = () => fillSelect(img.pick, items, ctl.getParam(id, "bgImage") || "",
-            "No images in the folder yet", "— choose an image —", it => it.name);
+            "No images in the folder yet", "— choose an image —", it => (it.group ? it.name.slice(it.group.length + 1) : it.name));
         img.pick.onchange = () => {
             ctl.setParam(id, "bgImage", img.pick.value);
             // Choosing a picture means you want to see it.
@@ -1397,7 +1407,7 @@ export function createSettingsPanel(ctl) {
         };
 
         // -- image sequence -------------------------------------------------
-        const seq = pickerRow("bgFolder", "nova-bg__folder", "Sub-folders of numbered frames (00001.png, 00002.png …)");
+        const seq = pickerRow("bgFolder", "nova-bg__folder", "Sub-folders of the sequences folder holding numbered frames (00001.png, 00002.png … or name_01.png, name_02.png …)");
         const info = el("div", "nova-row__wide nova-seq__dim nova-bg__seqinfo", "");
         seq.row.appendChild(info);
         pic.appendChild(seq.row);
@@ -1413,7 +1423,7 @@ export function createSettingsPanel(ctl) {
             syncers.push(() => { restRow.hidden = ctl.getParam(id, "bgBeatStep") !== true; });
         }
         const fillFolders = () => fillSelect(seq.pick, folders, ctl.getParam(id, "bgFolder") || "",
-            "No sequence folders yet", "— choose a folder —", it => `${it.name} (${it.frames} frames)`);
+            "No sequence folders yet", "— choose a folder —", it => `${it.name} (${it.frames} frames${it.sample ? ", included sample" : ""})`);
         seq.pick.onchange = () => {
             ctl.setParam(id, "bgFolder", seq.pick.value);
             if (seq.pick.value) {
@@ -1423,15 +1433,24 @@ export function createSettingsPanel(ctl) {
             }
         };
 
+        // The folder the hint names follows the source: pictures come from
+        // backgrounds/, sequences from sequences/.
+        let roots = { folder: "", seqFolder: "" };
+        const showHint = () => {
+            const sq = isSeq();
+            const f = sq ? roots.seqFolder : roots.folder;
+            hint.textContent = f ? `Folder: ${f}` : "";
+            hint.title = !f ? "" : sq
+                ? `${f}\nPut each image sequence in its own sub-folder here, frames numbered in order: 00001.png, 00002.png … or name_01.png, name_02.png … Then press ↻.`
+                : `${f}\nPut PNG, JPG, WebP or GIF images here, or in sub-folders here to keep sets apart. Then press ↻.`;
+        };
         const load = async () => {
             const res = await ctl.bgList();
             if (ctl.activeRenderer() !== id) return;
             if (!res.ok) { say(`Backgrounds: ${res.message}`, "error"); items = []; folders = []; }
             else {
                 items = res.items; folders = res.folders || [];
-                hint.textContent = res.folder ? `Folder: ${res.folder}` : "";
-                hint.title = res.folder
-                    ? `${res.folder}\nPut PNG, JPG, WebP or GIF images here, or a sub-folder of numbered frames (00001.png, 00002.png …) for a sequence. Then press ↻.` : "";
+                roots = { folder: res.folder || "", seqFolder: res.seqFolder || "" };
             }
             fillImages(); fillFolders(); sync();
         };
@@ -1448,6 +1467,7 @@ export function createSettingsPanel(ctl) {
             img.row.hidden = sq;
             seq.row.hidden = !sq;
             seqBox.hidden = !sq;
+            showHint();
             // Effects dim while the background is off, but stay adjustable.
             for (const c of fxCards) c.classList.toggle("nova-bg__off", !on);
             seqBox.classList.toggle("nova-bg__off", !on);

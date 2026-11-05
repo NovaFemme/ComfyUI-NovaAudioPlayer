@@ -387,17 +387,54 @@ separate from the ring in front of it. It's **off** until you switch it on.
 
 ![Halo over a background picture](images/guide/halo-background.png)
 
+### Where your files go
+
+Pictures and animations live in two folders next to each other. Both are
+created the first time you open the Background section:
+
+```
+ComfyUI/user/nova_player/
+├── backgrounds/                 single pictures
+│   ├── my-photo.jpg             ← straight in the folder
+│   └── Stage Shots/             ← or in a sub-folder, to keep sets apart
+│       └── guitar.png
+└── sequences/                   animations (image sequences)
+    └── Aurora/                  ← one sub-folder per animation
+        ├── 00001.png
+        ├── 00002.png
+        └── …
+```
+
+- **backgrounds/** holds single pictures, either in the folder itself or one
+  level down in a sub-folder. Sub-folders show up as headings in the picture
+  list, so you can keep album art, photos and so on apart.
+- **sequences/** holds animations. Each animation is a sub-folder of numbered
+  frames. Pictures loose in `sequences/` itself aren't used. (Recorded setting
+  sequences are also kept here, as `.json` files in folders named after a view
+  such as `halo/`. They don't get in the way.)
+
+The drawer always shows the folder for the source you've chosen under the
+list: **Image** shows the backgrounds folder, **Sequence** the sequences
+folder.
+
+**Samples.** The pack comes with two samples, so there's something to try
+straight away:
+
+- `sample/default_sample.png`, a picture (a speaker and sound waves on dark
+  blue), listed under **sample · included sample**.
+- `sample`, a 12-frame animation (480×270, frames `sample_01.png` …
+  `sample_12.png`), listed as **sample (12 frames, included sample)**.
+
+They're read from the pack itself, so nothing is copied into your folders. If
+you make your own folder called `sample` in `backgrounds/` or `sequences/`,
+yours is used instead.
+
 ### Add your pictures
 
-1. Find this folder (it's created the first time you open the section):
-
-   ```
-   ComfyUI/user/nova_player/backgrounds/
-   ```
-
-   The drawer shows the full path under the image list.
-2. Copy your pictures into it. **PNG, JPG, WebP and GIF** all work. Landscape
-   pictures fit the player best.
+1. Open `ComfyUI/user/nova_player/backgrounds/` (the drawer shows the full
+   path under the image list when **Source** is **Image**).
+2. Copy your pictures into it, or into a sub-folder of it. **PNG, JPG, WebP
+   and GIF** all work. Landscape pictures fit the player best.
 
 ### Show one
 
@@ -419,18 +456,21 @@ that play like a flip-book, in step with the song.
 
 ![A sequence folder chosen in the Background section](images/guide/drawer-background-sequence.png)
 
-1. Inside the backgrounds folder, make a new folder, for example `Aurora`.
+1. Inside the **sequences** folder, make a new folder, for example `Aurora`.
 2. Put your frames in it, numbered in order:
 
    ```
-   ComfyUI/user/nova_player/backgrounds/Aurora/00001.png
-   ComfyUI/user/nova_player/backgrounds/Aurora/00002.png
+   ComfyUI/user/nova_player/sequences/Aurora/00001.png
+   ComfyUI/user/nova_player/sequences/Aurora/00002.png
    …
-   ComfyUI/user/nova_player/backgrounds/Aurora/01000.png
+   ComfyUI/user/nova_player/sequences/Aurora/01000.png
    ```
 
-   Most video tools can export a clip as numbered frames like this. Any number
-   of digits works, and a missing number is simply skipped.
+   Most video tools can export a clip as numbered frames like this. A name in
+   front of the number works too (`aurora_01.png`, `aurora_02.png` …), as long
+   as every frame ends in its number. Any number of digits works, and a missing
+   number is simply skipped. Files whose name doesn't end in a number are
+   ignored.
 3. In **Halo · Background**, press **↻**, set **Source** to **Sequence** and
    pick your folder. The list shows how many frames it has.
 4. Set **Playback fps**: how many frames play per second of song.
@@ -640,7 +680,8 @@ Try these first. They fix most problems:
 | **I can't move or select the node** | Drag it by its **title bar**. Clicks on the player itself control the player. If the node fills the screen, zoom out with the mouse wheel first |
 | **Part of the Halo ring doesn't move** | Turn up **Even out** and **High boost** |
 | **Halo looks too busy or too bright** | Lower **Intensity** and **Pulse intensity**. Raise **Softness** |
-| **My sequence folder isn't in the list** | It must be directly inside `backgrounds/`, and the frames must be named with numbers only, like `00001.png`. Press **↻** |
+| **My sequence folder isn't in the list** | It must be a folder directly inside `ComfyUI/user/nova_player/sequences/` (not `backgrounds/`), and each frame's name must end in its number, like `00001.png` or `clip_01.png`. Press **↻** |
+| **My old sequence in `backgrounds/` disappeared from the list** | Sequences moved to the `sequences` folder (5 Nov 2026). A workflow that already uses it still plays it, but move the folder to `ComfyUI/user/nova_player/sequences/` to pick it again |
 | **The animation stutters or skips** | Lower **Playback fps**, or export smaller JPG or WebP frames |
 | **The animation stops on one picture** | It reached the last frame with **Loop the sequence** off. Turn loop on, or add more frames |
 | **The picture shakes, but doesn't vibrate** | Raise **Shake vibrate** towards 1. It only works when **Bass shake** is above 0 and there is bass in the song |
@@ -654,7 +695,7 @@ Try these first. They fix most problems:
 | **The video is choppy** | Choose a smaller **Size** or **30 fps**, close other heavy tabs, and keep the tab visible while it records |
 | **The video won't open on my phone or Mac** | You recorded WebM (Firefox). Record in Chrome or Edge to get MP4 |
 | **There's no Background section** | Backgrounds are only on decorative views. Switch to **Halo** or **Ribbon**. If it's still missing, restart ComfyUI |
-| **My picture isn't in the list** | Check it's in `ComfyUI/user/nova_player/backgrounds/` (the path is shown under the list), ends in .png, .jpg, .webp or .gif, and isn't over 64 MB. Then press **↻** |
+| **My picture isn't in the list** | Check it's in `ComfyUI/user/nova_player/backgrounds/` or one sub-folder down (the path is shown under the list), ends in .png, .jpg, .webp or .gif, and isn't over 64 MB. Then press **↻** |
 | **"This image could not be loaded"** | The file is damaged or not really an image, or it was renamed or deleted. Pick another, or press **↻** |
 | **The background list shows an error** | Restart ComfyUI (a full restart, not only a browser refresh) |
 | **The ring is hard to see over my picture** | Raise **Darken** and **Blur**, or lower **Saturation** |

@@ -83,8 +83,9 @@ export const BACKDROP_PARAMS = {
 
 const IMAGES = new Map();          // name -> { img, state: "loading" | "ready" | "error" }
 
+/** A picture's URL. Grouped pictures are "folder/file.png": each part is encoded on its own. */
 export function imageUrl(name) {
-    return `/nova_player/backgrounds/file/${encodeURIComponent(name)}`;
+    return `/nova_player/backgrounds/file/${String(name).split("/").map(encodeURIComponent).join("/")}`;
 }
 
 /** The decoded image, or null while loading / on error. `onReady(state)` fires once it loads or fails. */
@@ -438,13 +439,18 @@ export function forgetSequences() {
     bust = Date.now().toString(36);
 }
 
-/** { ok, folder, items: [{ name, bytes }], folders: [{ name, frames, first, last }] } */
+/**
+ * { ok, folder, seqFolder, items: [{ name, group, bytes, sample? }],
+ *   folders: [{ name, frames, first, last, sample? }] }
+ * folder = the backgrounds folder (pictures, at its top or one sub-folder down);
+ * seqFolder = the sequences folder (image sequences are its sub-folders).
+ */
 export async function listBackgrounds() {
     try {
         const r = await fetch("/nova_player/backgrounds", { cache: "no-store" });
         const d = await r.json();
         if (!r.ok || d.status !== "success") return { ok: false, message: d.message || `HTTP ${r.status}` };
-        return { ok: true, folder: d.folder, items: d.items || [], folders: d.folders || [] };
+        return { ok: true, folder: d.folder, seqFolder: d.seqFolder || "", items: d.items || [], folders: d.folders || [] };
     } catch (e) {
         return { ok: false, message: String(e && e.message || e) };
     }

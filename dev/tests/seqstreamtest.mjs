@@ -28,7 +28,7 @@ const errs = []; p.on("pageerror", e => errs.push(e.message));
 await p.goto(`${BASE}/dev/harness.html`, { waitUntil: "networkidle" });
 
 const FOLDER = `seqstream-${Date.now().toString(36)}`, N = 160;
-const folder = (await p.evaluate(() => fetch("/nova_player/backgrounds").then(r => r.json()))).folder;
+const folder = (await p.evaluate(() => fetch("/nova_player/backgrounds").then(r => r.json()))).seqFolder;
 const dir = path.join(folder, FOLDER);
 fs.mkdirSync(dir, { recursive: true });
 // A busy base frame (coarse noise keeps the PNG big, like a real video

@@ -24,6 +24,7 @@ The end-user guide is separate: `docs/NOVA_PLAYER_USER_GUIDE.md`.
 | **Recorded sequences** | Record yourself changing a decorative view's settings, replay it once, N times or looped. A standard feature any renderer opts into with one line |
 | **Background images** | A picture from a folder behind a decorative view, off by default, with its own music-driven effects: bass zoom pulse, blur, darken, saturation, vignette, beat flash, bass shake, drift, rotate, colour cycle. A standard feature any renderer opts into with `backdrop: true` (added 18 Oct) |
 | **Video & sequence extras (20 Oct)** | All optional toggles. Video: fade in/out (picture + sound), title + artist overlay, logo, 4K, YouTube quality preset, save to ComfyUI output, **render faster than real time** (WebCodecs → WebM, every frame). Sequences: ping-pong, blend between frames, next frame on each beat, Ken Burns; Playback fps down to 0.1; Speed follows music. No black first frame in recordings |
+| **Folders and samples (5 Nov)** | Pictures come from `backgrounds/` and its sub-folders (grouped in the list); image sequences from sub-folders of `sequences/` only, with frames like `00001.png` or `name_01.png`. The folder hint follows the Source. Two samples ship with the pack (`backgrounds/sample/default_sample.png`, `sequences/sample/`, 12 frames), read from the package. Old sequences left in `backgrounds/` still play but are not listed |
 | **Move on the beat (21 Oct)** | Replaces "Next frame on each beat", which stood still between beats and looked stuck with video clips. The sequence now plays at about Playback fps, surging on each beat and gliding between (new **Speed between beats**, 35 %), and returns to normal speed when the beats stop |
 | **Title style (20 Oct)** | Font, size and colour for the title and the artist line separately; 12 fonts with fallbacks plus any installed font by name |
 | **Drawer cards (20 Oct)** | Settings grouped into rounded, coloured cards inside each section (`group` on params) |
@@ -104,8 +105,11 @@ folder each time the view is chosen and after every save or delete.
    Vignette, Bass zoom pulse, Bass sensitivity, Beat flash, Bass shake (px),
    Slow drift, Slow rotate (°/s), Colour cycle (°/s).
 
-4. **Image sequence:** a sub-folder of numbered frames (`00001.png` …
-   `01000.png`; numeric order, gaps allowed). **Source → Sequence**, pick the
+4. **Image sequence:** a sub-folder of `ComfyUI/user/nova_player/sequences/`
+   holding numbered frames (`00001.png` … `01000.png`, or `name_01.png` …;
+   numeric order, gaps allowed). Pictures may also sit in sub-folders of
+   `backgrounds/`. The samples `backgrounds/sample/default_sample.png` and
+   `sequences/sample/` (12 frames) ship in `nova_player/samples/`. **Source → Sequence**, pick the
    folder, set **Playback fps** and **Loop the sequence**. Frame = song time ×
    fps, so it pauses and seeks with the song; loop off holds the last frame.
    Frames stream (≤ 96 decoded at once); a late frame keeps the previous one on
@@ -344,7 +348,11 @@ drawer.
 - [ ] Confirm the file appears in `ComfyUI/user/nova_player/sequences/halo/`
 - [ ] Put an image in `ComfyUI/user/nova_player/backgrounds/`, pick it in
       **Halo · Background**, turn up Bass zoom pulse and Blur; switch off
-- [ ] Put a folder of numbered frames in `backgrounds/`, Source → Sequence,
+- [ ] Fresh install: the picture list shows **sample · included sample** and
+      the sequence list **sample (12 frames, included sample)**; both play
+- [ ] Put a picture in a sub-folder of `backgrounds/`: it appears under that
+      folder's name; the folder hint changes when Source changes
+- [ ] Put a folder of numbered frames in `sequences/`, Source → Sequence,
       pick it; it plays with the song, pauses with it, loops (and holds when
       Loop is off)
 - [ ] Switch to RIBBON: the wave moves with the music; try Twist, Tilt,

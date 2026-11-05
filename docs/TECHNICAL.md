@@ -553,11 +553,11 @@ the cache, so a replaced file is fetched again. A saved name whose file is gone
 shows as "(missing)" and the renderer draws its own background.
 
 **Image sequences.** `bgSource: "sequence"` plays a sub-folder of numbered
-frames (`<backgrounds>/<folder>/00001.png …`) instead of one image, locked to
+frames (`<sequences>/<folder>/00001.png …`) instead of one image, locked to
 the song: `frameIndex(sig.currentTime, bgFps, count, bgLoop)` = ⌊t × fps⌋,
 wrapped when `bgLoop` is on, else clamped to the last frame. Paused holds,
-seeking jumps. Frames are names that are only digits plus an image extension,
-ordered numerically (gaps allowed). The folder's frame list is fetched once
+seeking jumps. A frame is an image whose name ends in a number, with any prefix
+(`00001.png`, `sample_01.png`), ordered by prefix then number (gaps allowed). The folder's frame list is fetched once
 per page (`getFrameList`). Frames are fetched and decoded with
 `createImageBitmap` (scaled down only when the view is under 1280 px wide), at
 most 6 at once, into one page-wide cache capped at `FRAME_CACHE` (96) frames
@@ -608,12 +608,25 @@ rebakes the blur/saturation copy, so blur on a sequence costs one filtered
 `drawImage` per frame. The drawer shows `N frames · length at fps · then
 loops/holds` to help match the folder to the song; matching is the user's job.
 
-**Files** live in `<ComfyUI>/user/nova_player/backgrounds/` (fallback
-`output/`, then the package's `/backgrounds/`; `NOVA_BACKGROUNDS_DIR`
-overrides). One folder for every view. PNG, JPG, WebP, GIF, BMP, AVIF; files
-over 64 MB are ignored. The server only lists and reads: a name must be a plain
-file name with an image extension, not hidden, whose realpath is directly in
-the folder (symlinks out are refused).
+**Files.** Pictures live in `<ComfyUI>/user/nova_player/backgrounds/`, at its
+top or one sub-folder down (a grouped picture's name is `<folder>/<file>`, and
+the list carries `group`). Image sequences are sub-folders of
+`<ComfyUI>/user/nova_player/sequences/`, the folder recorded setting sequences
+use (`sequences/<renderer>/<name>.json`; JSON-only folders have no frames and
+are never listed). Fallbacks `output/`, then the package's `/backgrounds/` and
+`/sequences/`; `NOVA_BACKGROUNDS_DIR` and `NOVA_SEQUENCES_DIR` override. One
+set of folders for every view. PNG, JPG, WebP, GIF, BMP, AVIF; files over
+64 MB are ignored. The listing returns `folder` and `seqFolder`; the drawer's
+hint shows the one for the chosen Source. The server only lists and reads:
+every path part must be a plain name (not hidden, no separators), the file an
+image, and its realpath inside its folder (symlinks out are refused).
+
+**Samples** ship in `nova_player/samples/backgrounds/sample/default_sample.png`
+(1280×720) and `nova_player/samples/sequences/sample/sample_01…12.png`
+(480×270). They are listed (`sample: true`) and served straight from the
+package after the user's folders, so nothing is copied; a user folder of the
+same name wins. **Old workflows:** a sequence still inside `backgrounds/` is
+played when named (`folder_for()` falls back to it) but no longer listed.
 
 ---
 
@@ -762,6 +775,7 @@ All under `/nova_player/`.
 | DELETE | `/sequences/{renderer}/{name}` | delete one sequence |
 | GET | `/backgrounds` | `{folder, items: [{name, bytes}], folders: [{name, frames, first, last}]}` (creates the folder) |
 | GET | `/backgrounds/file/{name}` | the image itself |
+| GET | `/backgrounds/file/{folder}/{name}` | a picture in a sub-folder of backgrounds |
 | GET | `/backgrounds/seq/{folder}` | `{frames: [names]}` in numeric order |
 | GET | `/backgrounds/seq/{folder}/{name}` | one frame (`max-age=600`) |
 

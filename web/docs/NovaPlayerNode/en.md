@@ -171,18 +171,23 @@ skipped.
 
 Decorative views can show a picture behind them. Off by default.
 
-1. Put PNG, JPG, WebP or GIF files in `ComfyUI/user/nova_player/backgrounds/`
-   (the drawer shows the path).
+1. Put PNG, JPG, WebP or GIF files in `ComfyUI/user/nova_player/backgrounds/`,
+   or in sub-folders of it (the drawer shows the path).
 2. Open **Halo · Background**, press **↻**, pick an image. Picking one switches
    **Show background** on.
 
-For an animation, put numbered frames in a sub-folder
-(`backgrounds/<name>/00001.png`, `00002.png` …), set **Source** to
+For an animation, put numbered frames in a sub-folder of
+`ComfyUI/user/nova_player/sequences/` (`sequences/<name>/00001.png`, `00002.png` …,
+or `name_01.png` …), set **Source** to
 **Sequence** and pick the folder. Frames follow the song at **Playback fps**
 (frame = song time × fps); **Loop the sequence** wraps, off holds the last
 frame. **Speed follows music (±%)** lets the frame rate rise and fall with
 the bass and loudness, by at most that much. The drawer shows how long the
 frames last at that speed.
+
+The pack includes two samples to try: the picture `sample/default_sample.png`
+and the 12-frame sequence `sample`. They are read from the pack, and your own
+folder named `sample` takes their place.
 
 Effects, separate from the view in front: fit, darken, blur, saturation,
 vignette, **bass zoom pulse** and its sensitivity, beat flash, bass shake
@@ -234,6 +239,7 @@ overrides into a named theme on disk and clears them from the node.
 | DELETE | `/nova_player/config/theme/{name}` | delete a theme |
 | GET | `/nova_player/backgrounds` | list background images and the folder |
 | GET | `/nova_player/backgrounds/file/{name}` | one background image |
+| GET | `/nova_player/backgrounds/file/{folder}/{name}` | one image in a sub-folder |
 | GET | `/nova_player/backgrounds/seq/{folder}` | frame names of an image sequence |
 | GET | `/nova_player/backgrounds/seq/{folder}/{name}` | one frame |
 

@@ -25,7 +25,7 @@ const errs = []; p.on("pageerror", e => errs.push(e.message));
 await p.goto(`${BASE}/dev/harness.html`, { waitUntil: "networkidle" });
 
 const FOLDER = `bgspeed-${Date.now().toString(36)}`, N = 400;
-const folder = (await p.evaluate(() => fetch("/nova_player/backgrounds").then(r => r.json()))).folder;
+const folder = (await p.evaluate(() => fetch("/nova_player/backgrounds").then(r => r.json()))).seqFolder;
 const dir = path.join(folder, FOLDER);
 fs.mkdirSync(dir, { recursive: true });
 const png = await p.evaluate(() => { const c = document.createElement("canvas"); c.width = 32; c.height = 18;

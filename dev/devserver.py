@@ -59,7 +59,7 @@ SEQ_ROOT = os.environ.get("NOVA_SEQUENCES_DIR") or os.path.join(
 sequences = SequenceStore(SEQ_ROOT)
 BG_ROOT = os.environ.get("NOVA_BACKGROUNDS_DIR") or os.path.join(
     tempfile.gettempdir(), "nova_dev_backgrounds")
-backgrounds = BackgroundStore(BG_ROOT)
+backgrounds = BackgroundStore(BG_ROOT, SEQ_ROOT)
 VIDEO_ROOT = os.environ.get("NOVA_VIDEOS_DIR") or os.path.join(
     tempfile.gettempdir(), "nova_dev_videos")
 videos = VideoStore(VIDEO_ROOT)
