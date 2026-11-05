@@ -133,6 +133,10 @@ const ROLE_LABELS = {
     "halo.bubble.b": "Bubble 2",
     "halo.bubble.c": "Bubble 3",
     "halo.bubble.d": "Bubble 4",
+    "ribbon.bg": "Background",
+    "ribbon.left": "Wave, left end",
+    "ribbon.mid": "Wave, middle",
+    "ribbon.right": "Wave, right end",
 };
 
 function roleLabel(role) {
@@ -365,13 +369,41 @@ function ensureStylesheet() {
     background: color-mix(in srgb, var(--nova-panel-text) 9%, var(--nova-panel-surface));
 }
 .nova-panel__group {
-    padding: calc(6 * var(--np-u)) calc(12 * var(--np-u)) calc(16 * var(--np-u)) calc(18 * var(--np-u));
-    display: grid; gap: calc(13 * var(--np-u));
+    padding: calc(6 * var(--np-u)) calc(12 * var(--np-u)) calc(16 * var(--np-u)) calc(14 * var(--np-u));
+    display: grid; gap: calc(12 * var(--np-u));
 }
+/* -- cards: related settings in a tinted, rounded panel ---------------------------- */
+.nova-card {
+    --nova-card: #7c6cff;
+    display: grid; gap: calc(12 * var(--np-u));
+    padding: calc(10 * var(--np-u)) calc(12 * var(--np-u)) calc(13 * var(--np-u));
+    border-radius: calc(11 * var(--np-u));
+    background: color-mix(in srgb, var(--nova-card) 9%, var(--nova-panel-surface));
+    border: 1px solid color-mix(in srgb, var(--nova-card) 30%, transparent);
+    box-shadow: inset calc(3 * var(--np-u)) 0 0 color-mix(in srgb, var(--nova-card) 75%, transparent);
+    transition: opacity .15s;
+}
+.nova-card[hidden] { display: none; }
+.nova-card__title {
+    font-size: calc(10.5 * var(--np-u)); font-weight: 700; letter-spacing: .09em;
+    text-transform: uppercase; margin-bottom: calc(-3 * var(--np-u));
+    color: color-mix(in srgb, var(--nova-card) 62%, var(--nova-panel-text));
+}
+.nova-card.nova-bg__off { opacity: .5; }
+.nova-card__sub {
+    font-size: calc(10 * var(--np-u)); font-weight: 600; letter-spacing: .05em;
+    margin: calc(4 * var(--np-u)) 0 calc(-4 * var(--np-u));
+    padding-top: calc(8 * var(--np-u));
+    border-top: 1px solid color-mix(in srgb, var(--nova-card) 22%, transparent);
+    color: color-mix(in srgb, var(--nova-card) 45%, var(--nova-panel-text));
+}
+.nova-card__sub[hidden] { display: none; }
 
 /* -- rows ----------------------------------------------------------------------- */
 .nova-row {
-    display: grid; grid-template-columns: 1fr auto; align-items: center;
+    /* The label keeps room for a short word ("Font", "Position") even when
+       the control beside it is wide; longer labels still end in "…". */
+    display: grid; grid-template-columns: minmax(min(5.2em, 42%), 1fr) auto; align-items: center;
     gap: calc(5 * var(--np-u)) calc(10 * var(--np-u));
     min-height: calc(22 * var(--np-u));
 }
@@ -591,6 +623,15 @@ function ensureStylesheet() {
 }
 .nova-seq__rectext { overflow-wrap: anywhere; font-weight: 500; }
 
+.nova-video__rec { width: 100%; }
+.nova-video__last { align-items: center; }
+.nova-video__last .nova-seq__dim { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nova-bg__effects { display: grid; gap: calc(13 * var(--np-u)); transition: opacity .15s; }
+.nova-bg__effects.nova-bg__off { opacity: .5; }
+.nova-bg__imagerow { row-gap: calc(6 * var(--np-u)); }
+.nova-bg__seq { display: grid; gap: calc(13 * var(--np-u)); transition: opacity .15s; }
+.nova-bg__seq.nova-bg__off { opacity: .5; }
+.nova-bg__seq[hidden], .nova-bg__imagerow[hidden] { display: none; }
 .nova-panel :focus-visible { outline: 2px solid var(--np-accent); outline-offset: 2px; }
 .nova-panel input[type="range"]:focus-visible { outline: none; }
 @media (prefers-reduced-motion: reduce) {
@@ -599,6 +640,13 @@ function ensureStylesheet() {
 `;
     document.head.appendChild(style);
 }
+
+/**
+ * Accent colours for the rounded cards that group related settings inside a
+ * section, in order: each card in a section gets the next one, so neighbours
+ * never share a colour and a glance finds "the bubbles" or "the fade".
+ */
+const CARD_HUES = ["#7c6cff", "#22c3a6", "#f59e42", "#e8559a", "#3fa7f5", "#9bd14a", "#c084fc", "#f2c94c"];
 
 const el = (tag, cls, text) => {
     const n = document.createElement(tag);
@@ -843,7 +891,10 @@ export function createSettingsPanel(ctl) {
     displaySection.dataset.section = "display";
     displaySection.appendChild(el("summary", null, "Display"));
     const displayGroup = el("div", "nova-panel__group");
-    displayGroup.append(textRow, reliefRow, tipRow);
+    const displayCard = el("div", "nova-card");
+    displayCard.style.setProperty("--nova-card", CARD_HUES[4]);
+    displayCard.append(textRow, reliefRow, tipRow);
+    displayGroup.append(displayCard);
     displaySection.appendChild(displayGroup);
     displaySection.addEventListener("toggle", () => {
         if (!displaySection.open) return;
@@ -1056,6 +1107,30 @@ export function createSettingsPanel(ctl) {
         return group;
     }
 
+    /**
+     * A card inside a section. Cards in one section take successive accent
+     * colours (CARD_HUES); `title` may be empty for a lone card.
+     */
+    function card(parent, title) {
+        const n = parent.querySelectorAll(":scope > .nova-card").length;
+        const c = el("div", "nova-card");
+        c.style.setProperty("--nova-card", CARD_HUES[n % CARD_HUES.length]);
+        if (title) c.appendChild(el("div", "nova-card__title", title));
+        parent.appendChild(c);
+        return c;
+    }
+
+    /** Param rows grouped into cards by their `group` (order of first appearance). */
+    function groupedRows(parent, id, entries, fallback) {
+        const cards = new Map();
+        for (const [key, spec] of entries) {
+            const name = spec.group || fallback;
+            if (!cards.has(name)) cards.set(name, card(parent, name));
+            cards.get(name).appendChild(paramRow(id, key, spec));
+        }
+        return cards;
+    }
+
     // -- build -------------------------------------------------------------
 
     let builtFor = null;
@@ -1129,7 +1204,9 @@ export function createSettingsPanel(ctl) {
         const playText = el("div", "nova-seq__dim", "");
         const folder = el("div", "nova-seq__folder", "");
 
-        g.append(listRow, repeatRow, confirmRow, playText, recBtn, nameRow, nameHint, recRow, folder);
+        card(g, "Play").append(listRow, repeatRow, confirmRow, playText);
+        card(g, "Record").append(recBtn, nameRow, nameHint, recRow);
+        g.append(folder);
 
         // -- behaviour -----------------------------------------------------------
         async function load(select) {
@@ -1246,6 +1323,443 @@ export function createSettingsPanel(ctl) {
         load();
     }
 
+    /**
+     * "Background" — a picture, or a folder of numbered frames played with the
+     * song, behind a decorative view, with effects that follow the music. Off
+     * until the user switches it on or picks something. Files come from one
+     * folder, re-read each time the view is chosen and on ↻. See core/backdrop.js.
+     */
+    function backgroundSection(id, renderer, schema) {
+        const g = section("background", `${renderer.label} · background`);
+        const spec = k => schema[k] || {};
+        const has = k => Object.prototype.hasOwnProperty.call(schema, k);
+        const isSeq = () => ctl.getParam(id, "bgSource") === "sequence";
+        let items = [], folders = [];
+
+        const hint = el("div", "nova-row__wide nova-seq__folder", "");
+
+        /** One "label / select + ↻ / note" row. */
+        const pickerRow = (key, cls, title) => {
+            const row = el("div", `nova-row nova-bg__imagerow ${cls}`);
+            const label = el("label", null, spec(key).label || key);
+            const line = el("div", "nova-row__wide nova-seq__row");
+            const pick = el("select", "nova-seq__pick nova-bg__pick");
+            pick.title = title;
+            const refresh = el("button", "nova-btn nova-btn--icon", "↻");
+            refresh.title = key === "bgFolder" ? "Re-read the sequences folder" : "Re-read the backgrounds folder";
+            refresh.setAttribute("aria-label", "Refresh image list");
+            line.append(pick, refresh);
+            const note = el("div", "nova-row__wide nova-seq__dim", "");
+            note.hidden = true;
+            row.append(label, line, note);
+            refresh.onclick = async () => {
+                ctl.bgForget?.(); await load();
+                say(`${items.length} image${items.length === 1 ? "" : "s"}, ${folders.length} sequence${folders.length === 1 ? "" : "s"} found`, "ok");
+            };
+            return { row, pick, note };
+        };
+        // Pictures in a sub-folder of backgrounds come under that folder's
+        // name; the samples shipped with the pack come last, marked.
+        const fillSelect = (pick, list, cur, empty, choose, text) => {
+            pick.replaceChildren();
+            const none = el("option", null, list.length ? choose : empty);
+            none.value = "";
+            pick.appendChild(none);
+            const groups = new Map();
+            for (const it of list) {
+                const label = it.group ? `${it.group}${it.sample ? " · included sample" : ""}`
+                                       : (it.sample ? "Included samples" : "");
+                let parent = pick;
+                if (label) {
+                    if (!groups.has(label)) { const og = el("optgroup"); og.label = label; groups.set(label, og); pick.appendChild(og); }
+                    parent = groups.get(label);
+                }
+                const o = el("option", null, text(it));
+                o.value = it.name;
+                parent.appendChild(o);
+            }
+            // A saved choice whose file has gone stays visible, marked.
+            if (cur && !list.some(i => i.name === cur)) {
+                const o = el("option", null, `${cur} (missing)`);
+                o.value = cur;
+                pick.appendChild(o);
+            }
+            pick.value = cur;
+        };
+
+        // -- on/off, source, the picture or folder -------------------------
+        const pic = card(g, "Picture");
+        if (has("bgEnabled")) pic.appendChild(paramRow(id, "bgEnabled", spec("bgEnabled")));
+        if (has("bgSource")) pic.appendChild(paramRow(id, "bgSource", spec("bgSource")));
+
+        // -- single image ---------------------------------------------------
+        const img = pickerRow("bgImage", "nova-bg__img", "Images in the backgrounds folder");
+        pic.appendChild(img.row);
+        const fillImages = () => fillSelect(img.pick, items, ctl.getParam(id, "bgImage") || "",
+            "No images in the folder yet", "— choose an image —", it => (it.group ? it.name.slice(it.group.length + 1) : it.name));
+        img.pick.onchange = () => {
+            ctl.setParam(id, "bgImage", img.pick.value);
+            // Choosing a picture means you want to see it.
+            if (img.pick.value) {
+                if (ctl.getParam(id, "bgEnabled") !== true) ctl.setParam(id, "bgEnabled", true);
+                if (isSeq()) ctl.setParam(id, "bgSource", "image");
+            }
+        };
+
+        // -- image sequence -------------------------------------------------
+        const seq = pickerRow("bgFolder", "nova-bg__folder", "Sub-folders of the sequences folder holding numbered frames (00001.png, 00002.png … or name_01.png, name_02.png …)");
+        const info = el("div", "nova-row__wide nova-seq__dim nova-bg__seqinfo", "");
+        seq.row.appendChild(info);
+        pic.appendChild(seq.row);
+        pic.appendChild(hint);
+        const seqBox = card(g, "Sequence playback");
+        seqBox.classList.add("nova-bg__seq");
+        for (const k of ["bgFps", "bgFpsReact", "bgLoop", "bgPingPong", "bgBlend", "bgBeatStep"]) if (has(k)) seqBox.appendChild(paramRow(id, k, spec(k)));
+        if (has("bgBeatRest")) {
+            // Only meaningful with "Move on the beat".
+            const restRow = paramRow(id, "bgBeatRest", spec("bgBeatRest"));
+            restRow.title = "How fast the sequence keeps moving between beats, as a share of its speed; the rest comes as a push on each beat. 0 % = still between beats, 100 % = steady (beats do nothing)";
+            seqBox.appendChild(restRow);
+            syncers.push(() => { restRow.hidden = ctl.getParam(id, "bgBeatStep") !== true; });
+        }
+        const fillFolders = () => fillSelect(seq.pick, folders, ctl.getParam(id, "bgFolder") || "",
+            "No sequence folders yet", "— choose a folder —", it => `${it.name} (${it.frames} frames${it.sample ? ", included sample" : ""})`);
+        seq.pick.onchange = () => {
+            ctl.setParam(id, "bgFolder", seq.pick.value);
+            if (seq.pick.value) {
+                if (ctl.getParam(id, "bgEnabled") !== true) ctl.setParam(id, "bgEnabled", true);
+                if (!isSeq()) ctl.setParam(id, "bgSource", "sequence");
+                ctl.bgLoadFolder?.(seq.pick.value);
+            }
+        };
+
+        // The folder the hint names follows the source: pictures come from
+        // backgrounds/, sequences from sequences/.
+        let roots = { folder: "", seqFolder: "" };
+        const showHint = () => {
+            const sq = isSeq();
+            const f = sq ? roots.seqFolder : roots.folder;
+            hint.textContent = f ? `Folder: ${f}` : "";
+            hint.title = !f ? "" : sq
+                ? `${f}\nPut each image sequence in its own sub-folder here, frames numbered in order: 00001.png, 00002.png … or name_01.png, name_02.png … Then press ↻.`
+                : `${f}\nPut PNG, JPG, WebP or GIF images here, or in sub-folders here to keep sets apart. Then press ↻.`;
+        };
+        const load = async () => {
+            const res = await ctl.bgList();
+            if (ctl.activeRenderer() !== id) return;
+            if (!res.ok) { say(`Backgrounds: ${res.message}`, "error"); items = []; folders = []; }
+            else {
+                items = res.items; folders = res.folders || [];
+                roots = { folder: res.folder || "", seqFolder: res.seqFolder || "" };
+            }
+            fillImages(); fillFolders(); sync();
+        };
+
+        // -- effects, in cards by group (Look, Music, Motion) ----------------
+        const placed = new Set(["bgEnabled", "bgSource", "bgImage", "bgFolder", "bgFps", "bgFpsReact", "bgLoop", "bgPingPong", "bgBlend", "bgBeatStep", "bgBeatRest"]);
+        const fxEntries = Object.entries(schema).filter(([key, sp]) => sp.section === "background" && !placed.has(key));
+        const fxCards = [...groupedRows(g, id, fxEntries, "Effects").values()];
+        fxCards.forEach(c => c.classList.add("nova-bg__effects"));
+
+        const sync = () => {
+            const on = ctl.getParam(id, "bgEnabled") === true;
+            const sq = isSeq();
+            img.row.hidden = sq;
+            seq.row.hidden = !sq;
+            seqBox.hidden = !sq;
+            showHint();
+            // Effects dim while the background is off, but stay adjustable.
+            for (const c of fxCards) c.classList.toggle("nova-bg__off", !on);
+            seqBox.classList.toggle("nova-bg__off", !on);
+
+            const curImg = ctl.getParam(id, "bgImage") || "";
+            if (document.activeElement !== img.pick && img.pick.value !== curImg) fillImages();
+            const st = curImg ? ctl.bgImageState(curImg) : "none";
+            img.note.hidden = sq || !(st === "error" || (!curImg && on));
+            img.note.textContent = st === "error" ? "This image could not be loaded." : "Choose an image to show.";
+            img.row.classList.toggle("nova-row--local", ctl.isParamLocal(id, "bgImage"));
+
+            const curDir = ctl.getParam(id, "bgFolder") || "";
+            if (document.activeElement !== seq.pick && seq.pick.value !== curDir) fillFolders();
+            const fs = curDir && ctl.bgFolderState ? ctl.bgFolderState(curDir) : { state: "none" };
+            seq.note.hidden = !sq || !(fs.state === "error" || (!curDir && on));
+            seq.note.textContent = fs.state === "error" ? `This folder could not be played${fs.message ? `: ${fs.message}` : ""}.`
+                                                        : "Choose a folder to play.";
+            seq.row.classList.toggle("nova-row--local", ctl.isParamLocal(id, "bgFolder"));
+            // How long the frames last at this speed, to match against the song.
+            const count = fs.state === "ready" ? fs.frames : (folders.find(f => f.name === curDir)?.frames || 0);
+            const fps = Number(ctl.getParam(id, "bgFps")) || 24;
+            const pp = ctl.getParam(id, "bgPingPong") === true && ctl.getParam(id, "bgLoop") !== false && count > 1;
+            const beat = ctl.getParam(id, "bgBeatStep") === true;
+            info.hidden = !count;
+            if (count && beat) {
+                info.textContent = `${count} frames · moves on the beat at about ${fps} frames/s${pp ? " · ping-pong" : ""}`;
+            } else if (count) {
+                const sec = (pp ? 2 * count - 2 : count) / fps;
+                const len = sec >= 60 ? `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, "0")} min` : `${sec.toFixed(1)} s`;
+                const react = Number(ctl.getParam(id, "bgFpsReact")) || 0;
+                info.textContent = `${count} frames · ${len} at ${fps} frames/s`
+                    + (react ? ` (±${react}% with the music)` : "")
+                    + ` · then ${ctl.getParam(id, "bgLoop") === false ? "holds the last frame" : pp ? "plays back and forth" : "loops"}`;
+            }
+        };
+        syncers.push(sync);
+        load();
+    }
+
+    /**
+     * "Save as video" — the active view with the song, as a video file. In
+     * real time (MediaRecorder) or rendered faster than real time (WebCodecs).
+     * Options are per node (state.video). See core/video-export.js.
+     */
+    function videoSection(id, renderer) {
+        const g = section("video", "Save as video");
+        const fmtT = sec => { const t = Math.max(0, Math.floor(sec)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
+        const mb = b => `${(b / 1048576).toFixed(1)} MB`;
+        const busy = () => { const st = ctl.videoState(); return !!(st.recording || st.rendering || st.uploading); };
+        const opt = k => ctl.videoOptions()[k];
+        const set = (k, v) => { ctl.videoSetOptions({ [k]: v }); sync(); };
+
+        const selectRow = (parent, label, key, options, title) => {
+            const row = el("div", "nova-row");
+            const sel = el("select");
+            sel.title = title || "";
+            for (const [value, text] of options) {
+                const o = el("option", null, text);
+                o.value = String(value);
+                sel.appendChild(o);
+            }
+            sel.onchange = () => set(key, /^\d+(\.\d+)?$/.test(sel.value) ? Number(sel.value) : sel.value);
+            row.append(el("label", null, label), sel);
+            parent.appendChild(row);
+            syncers.push(() => {
+                if (document.activeElement !== sel) sel.value = String(opt(key));
+                sel.disabled = busy();
+            });
+            return { row, sel };
+        };
+        const toggleRow = (parent, label, key, title) => {
+            const row = el("div", "nova-row");
+            const box = el("input");
+            box.type = "checkbox";
+            box.onchange = () => set(key, box.checked);
+            const lab = el("label", null, label);
+            if (title) lab.title = title;
+            row.append(lab, box);
+            parent.appendChild(row);
+            syncers.push(() => { box.checked = !!opt(key); box.disabled = busy(); });
+            return row;
+        };
+        const rangeRow = (parent, label, key, min, max, step, show) => {
+            const row = el("div", "nova-row");
+            const value = el("span", "nova-row__value", "");
+            const slider = el("input");
+            slider.type = "range"; slider.min = String(min); slider.max = String(max); slider.step = String(step);
+            slider.oninput = () => { value.textContent = show(Number(slider.value)); ctl.videoSetOptions({ [key]: Number(slider.value) }); };
+            const wide = el("div", "nova-row__wide");
+            wide.appendChild(slider);
+            row.append(el("label", null, label), value, wide);
+            parent.appendChild(row);
+            syncers.push(() => {
+                const v = Number(opt(key));
+                if (document.activeElement !== slider) slider.value = String(v);
+                value.textContent = show(v);
+                slider.disabled = busy();
+            });
+            return row;
+        };
+        const textRow = (parent, label, key, placeholder) => {
+            const row = el("div", "nova-row");
+            const input = el("input", "nova-row__wide");
+            input.type = "text"; input.maxLength = 200;
+            input.addEventListener("keydown", e => e.stopPropagation());     // the canvas listens for keys
+            input.addEventListener("input", () => ctl.videoSetOptions({ [key]: input.value }));
+            row.append(el("label", null, label), input);
+            parent.appendChild(row);
+            syncers.push(() => {
+                if (document.activeElement !== input) input.value = opt(key) || "";
+                input.placeholder = typeof placeholder === "function" ? placeholder() : placeholder;
+                input.disabled = busy();
+            });
+            return { row, input };
+        };
+        const colourRow = (parent, label, key) => {
+            const row = el("div", "nova-row");
+            const wrap = el("div", "nova-color");
+            const well = el("input");
+            well.type = "color";
+            well.title = label;
+            const push = () => { ctl.videoSetOptions({ [key]: well.value }); };
+            well.addEventListener("input", push);
+            well.addEventListener("change", push);
+            wrap.appendChild(well);
+            row.append(el("label", null, label), wrap);
+            parent.appendChild(row);
+            syncers.push(() => {
+                if (document.activeElement !== well) well.value = opt(key) || "#ffffff";
+                well.disabled = busy();
+            });
+            return row;
+        };
+        // Show/hide a card's settings with its own on/off toggle.
+        const follows = (key, rows) => syncers.push(() => { for (const r of rows) r.hidden = !opt(key); });
+
+        // -- Output -------------------------------------------------------------
+        const fmt = ctl.videoState().formats;
+        const offlineOk = ctl.videoState().offlineSupported;
+        const out = card(g, "Output");
+        selectRow(out, "Size", "size", Object.entries(ctl.videoSizes()).map(([k, v]) => [k, v.label]),
+            "720p 1280×720 · 1080p 1920×1080 · 1440p 2560×1440 · 4K 3840×2160 · Square 1080×1080 · Vertical 1080×1920 (phones) · Node ×2 = twice the view in the node");
+        selectRow(out, "FPS", "fps", [[24, "24 fps"], [30, "30 fps"], [60, "60 fps"]], "Frames per second");
+        selectRow(out, "Quality", "mbps", [[0, "YouTube"], [6, "Good"], [12, "High"], [24, "Very high"], [40, "Max"], [68, "4K max"]],
+            "YouTube = YouTube's recommended upload bit rate for the size and fps, with headroom. Good 6 · High 12 · Very high 24 · Max 40 · 4K max 68 Mbit/s");
+        const format = selectRow(out, "Format", "format", [["auto", "Auto"], ["mp4", fmt.mp4 ? "MP4" : "MP4 (n/a)"], ["webm", fmt.webm ? "WebM" : "WebM (n/a)"]],
+            `MP4 plays everywhere; WebM is what Firefox can record. Auto = ${fmt.mp4 ? "MP4" : "WebM"} in this browser. Offline renders are always WebM.`);
+        for (const o of format.sel.options) o.disabled = (o.value === "mp4" && !fmt.mp4) || (o.value === "webm" && !fmt.webm);
+        toggleRow(out, "Start from the beginning", "fromStart");
+        const offRow = toggleRow(out, "Render faster than real time", "offline",
+            "Renders the whole song without playing it: no dropped frames, often several times faster. Makes a WebM file. Needs a browser with WebCodecs (Chrome, Edge, the desktop app).");
+        const offNote = el("div", "nova-seq__dim", "");
+        out.appendChild(offNote);
+        syncers.push(() => {
+            offNote.hidden = !opt("offline") && offlineOk;
+            offNote.textContent = !offlineOk ? "This browser cannot render offline (no WebCodecs)."
+                : "Offline: the whole song, every frame, as a WebM file. The song does not play while it renders.";
+            offRow.querySelector("input").disabled = busy() || !offlineOk;
+        });
+
+        // -- Fade -----------------------------------------------------------------
+        const fade = card(g, "Fade");
+        toggleRow(fade, "Fade in and out", "fade", "Fades the picture and the sound in at the start and out at the end of the song");
+        follows("fade", [rangeRow(fade, "Fade length", "fadeSec", 0.5, 10, 0.5, v => `${v} s`)]);
+
+        // -- Title ----------------------------------------------------------------
+        const title = card(g, "Title");
+        toggleRow(title, "Show title", "title", "Song title and artist over the video. Shown on the node too while this section is open");
+        const tText = textRow(title, "Title", "titleText", () => (ctl.songName?.() || "Song title"));
+        const tArtist = textRow(title, "Artist", "artistText", "Artist (optional)");
+        const tPos = selectRow(title, "Position", "titlePos", [["bottom-left", "Bottom left"], ["bottom-center", "Bottom centre"], ["top-left", "Top left"], ["center", "Centre"]]);
+        const tHold = rangeRow(title, "Show for", "titleHold", 0, 60, 1, v => (v ? `${v} s` : "always"));
+        // Font, size and colour, for the title line and the artist line.
+        const fonts = Object.entries(ctl.videoFonts?.() || {}).map(([k, v]) => [k, v.label]);
+        const fontTip = "The font must be installed on this computer; if it is not, a similar one is used. Other: type the name of any installed font";
+        const textStyle = (who, name) => {
+            const head = el("div", "nova-card__sub", `${name} text`);
+            title.appendChild(head);
+            const font = selectRow(title, "Font", `${who}Font`, fonts, fontTip);
+            const custom = textRow(title, "Name", `${who}FontName`, "installed font, e.g. Bebas Neue");
+            const size = rangeRow(title, "Size", `${who}Size`, 30, 300, 5, v => `${v}%`);
+            const colour = colourRow(title, "Colour", `${who}Color`);
+            syncers.push(() => { custom.row.hidden = !opt("title") || opt(`${who}Font`) !== "custom"; });
+            return [head, font.row, size, colour];
+        };
+        const tStyle = textStyle("title", "Title"), aStyle = textStyle("artist", "Artist");
+        follows("title", [tText.row, tArtist.row, tPos.row, tHold, ...tStyle, ...aStyle]);
+
+        // -- Logo -----------------------------------------------------------------
+        const logo = card(g, "Logo");
+        toggleRow(logo, "Show logo", "logo", "A picture from the backgrounds folder in a corner (a PNG with transparency works best)");
+        const lPick = selectRow(logo, "Image", "logoImage", [["", "— choose an image —"]], "Pictures in the backgrounds folder");
+        const fillLogos = async () => {
+            const res = await ctl.bgList?.();
+            const cur = opt("logoImage");
+            lPick.sel.replaceChildren();
+            const none = el("option", null, res && res.ok && res.items.length ? "— choose an image —" : "No images in the backgrounds folder");
+            none.value = ""; lPick.sel.appendChild(none);
+            for (const it of (res && res.ok ? res.items : [])) { const o = el("option", null, it.name); o.value = it.name; lPick.sel.appendChild(o); }
+            if (cur && ![...lPick.sel.options].some(o => o.value === cur)) { const o = el("option", null, `${cur} (missing)`); o.value = cur; lPick.sel.appendChild(o); }
+            lPick.sel.value = cur || "";
+        };
+        fillLogos();
+        const lCorner = selectRow(logo, "Corner", "logoCorner", [["bottom-right", "Bottom right"], ["top-right", "Top right"], ["top-left", "Top left"], ["bottom-left", "Bottom left"]]);
+        const lSize = rangeRow(logo, "Size", "logoSize", 3, 40, 1, v => `${v}%`);
+        const lOp = rangeRow(logo, "Opacity", "logoOpacity", 0.1, 1, 0.05, v => v.toFixed(2));
+        follows("logo", [lPick.row, lCorner.row, lSize, lOp]);
+
+        // -- Save -----------------------------------------------------------------
+        const save = card(g, "Save");
+        selectRow(save, "Save to", "saveTo", [["download", "Downloads"], ["output", "ComfyUI output"], ["both", "Both"]],
+            "Downloads: your browser's downloads folder. ComfyUI output: ComfyUI/output/nova_player/videos/");
+
+        // -- Record / render -----------------------------------------------------
+        const recBtn = el("button", "nova-btn nova-btn--primary nova-video__rec", "● Record video");
+        const recRow = el("div", "nova-seq__recording");
+        const recText = el("div", "nova-seq__rectext", "");
+        const btns = el("div", "nova-seq__row");
+        const stopBtn = el("button", "nova-btn nova-btn--primary", "■ Stop & save");
+        const cancelBtn = el("button", "nova-btn", "Discard");
+        btns.append(stopBtn, cancelBtn);
+        recRow.append(recText, btns);
+        const lastRow = el("div", "nova-seq__row nova-video__last");
+        const lastText = el("div", "nova-seq__dim", "");
+        const againBtn = el("button", "nova-btn nova-btn--icon", "⬇");
+        againBtn.title = "Download the last video again";
+        againBtn.setAttribute("aria-label", "Download the last video again");
+        lastRow.append(lastText, againBtn);
+        const hint = el("div", "nova-seq__dim nova-video__hint", "");
+        const unsupported = el("div", "nova-seq__dim", "This browser cannot record video.");
+        unsupported.hidden = fmt.available || offlineOk;
+        g.append(recBtn, recRow, lastRow, hint, unsupported);
+
+        recBtn.onclick = async () => {
+            recBtn.disabled = true;
+            const p = ctl.videoStart();
+            sync();
+            const res = await p;
+            recBtn.disabled = false;
+            say(res.message, res.ok ? "ok" : (/cancel/i.test(res.message) ? "" : "error"));
+            sync();
+        };
+        stopBtn.onclick = async () => {
+            stopBtn.disabled = true;
+            const res = await ctl.videoStop();
+            stopBtn.disabled = false;
+            say(res.message, res.ok ? "ok" : "error");
+            sync();
+        };
+        cancelBtn.onclick = () => {
+            const rendering = !!ctl.videoState().rendering;
+            ctl.videoCancel();
+            if (!rendering) say("Recording discarded", "");
+            sync();
+        };
+        againBtn.onclick = () => ctl.videoDownloadAgain();
+
+        syncers.push(() => {
+            const st = ctl.videoState();
+            const r = st.recording, rr = st.rendering;
+            const offline = opt("offline") && offlineOk;
+            recBtn.textContent = offline ? "▶ Render video" : "● Record video";
+            recBtn.hidden = !!(r || rr);
+            recBtn.disabled = st.starting || st.uploading || (offline ? !offlineOk : !st.formats.available);
+            recRow.hidden = !(r || rr);
+            stopBtn.hidden = !!rr;
+            cancelBtn.textContent = rr ? "Cancel" : "Discard";
+            if (r) {
+                recText.textContent = `${r.paused ? "❚❚ Paused with the song" : "● REC"}  ${fmtT(r.seconds)} · ${r.width}×${r.height} ${r.fps} fps ${r.format.toUpperCase()} · ${mb(r.bytes)}`
+                    + (r.audio ? "" : " · no sound")
+                    // A computer that cannot draw this view this big this often
+                    // makes a choppy file; say so while there is time to fix it.
+                    + (r.seconds > 3 && r.frames / r.seconds < r.fps * 0.8
+                        ? ` · only ${Math.round(r.frames / r.seconds)} fps drawn — try a smaller size, 30 fps, or Render faster than real time` : "");
+            } else if (rr) {
+                const pct = rr.total ? Math.floor(100 * rr.done / rr.total) : 0;
+                const songS = rr.done / rr.fps, totalS = rr.total / rr.fps;
+                const speed = rr.elapsed > 0.5 && songS > 0 ? songS / rr.elapsed : 0;
+                const eta = speed > 0 ? (totalS - songS) / speed : 0;
+                recText.textContent = rr.total
+                    ? `● RENDER ${pct}% · ${fmtT(songS)} of ${fmtT(totalS)} · ${rr.width}×${rr.height} ${rr.fps} fps`
+                      + (speed ? ` · ${speed.toFixed(1)}× real time · about ${fmtT(eta)} left` : "")
+                    : `● ${rr.stage || "Starting"}…`;
+            }
+            lastRow.hidden = !st.last || !!(r || rr);
+            if (st.last) lastText.textContent = st.uploading ? "Saving to ComfyUI output…" : `Last: ${st.last.name} (${mb(st.last.bytes)})`;
+            hint.textContent = st.uploading ? "Saving to ComfyUI output…"
+                : offline ? "Renders the whole song frame by frame, without playing it. Keep this tab open."
+                : "Records in real time with the song's audio. Keep this tab visible while it records.";
+        });
+    }
+
     function build() {
         const id = ctl.activeRenderer();
         const renderer = getRenderer(id);
@@ -1258,22 +1772,26 @@ export function createSettingsPanel(ctl) {
             .replace(/^./, c => c.toUpperCase());
 
         const schema = paramSchema(id);
-        if (Object.keys(schema).length) {
+        // Params tagged with a section (the background image's) get their own.
+        const mine = Object.entries(schema).filter(([, spec]) => !spec.section);
+        if (mine.length) {
             const g = section("settings", `${renderer.label} · settings`);
-            for (const [key, spec] of Object.entries(schema)) {
-                g.appendChild(paramRow(id, key, spec));
-            }
+            groupedRows(g, id, mine, "Settings");
         }
+
+        if (ctl.bgSupported && ctl.bgSupported(id)) backgroundSection(id, renderer, schema);
 
         if (ctl.seqSupported && ctl.seqSupported(id)) sequencesSection(id, renderer);
 
+        if (ctl.videoState) videoSection(id, renderer);
+
         const own = (renderer.roles || []).filter(r => !CHROME_ROLES.includes(r));
         if (own.length) {
-            const g = section("colours", `${renderer.label} · colours`);
-            for (const role of own) g.appendChild(colorRow(role));
+            const c = card(section("colours", `${renderer.label} · colours`), "");
+            for (const role of own) c.appendChild(colorRow(role));
         }
 
-        const chrome = section("chrome", "Player chrome · colours");
+        const chrome = card(section("chrome", "Player chrome · colours"), "");
         for (const role of CHROME_ROLES) chrome.appendChild(colorRow(role));
 
         displaySection.open = false;

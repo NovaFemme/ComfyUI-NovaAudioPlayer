@@ -22,6 +22,12 @@
   /* ?foreign=1 — a page-wide rule overriding canvas size, as some stylesheet
      under Nodes 2.0 does. It drove the old render scale into a runaway loop. */
   .foreign canvas{width:auto !important;height:auto !important}
+  /* ?foreign=2 — a page rule that also zeroes a div's height. With a
+     content-sized node (as a freshly created Vue node is) it squeezed the
+     player row to nothing: a 156 px node with no player. */
+  .foreign2 div{min-height:0 !important;height:auto !important}
+  .fresh .node{height:auto;min-height:100px}
+  .fresh .grid{flex:1 1 0%}
 </style>
 <div id="pane"><div class="node">
   <div class="title">Nova Player</div>
@@ -32,7 +38,15 @@
   </div>
 </div></div>
 <script type="module">
-if (new URLSearchParams(location.search).get("foreign")) document.getElementById("pane").classList.add("foreign");
+{
+  // ?foreign=1: canvas-size rule. ?foreign=2: that plus a div-height rule.
+  // ?fresh=1: content-sized node, as a newly created Vue node is.
+  // ?real=1: no engine stubs (see below).
+  const q = new URLSearchParams(location.search), pane = document.getElementById("pane");
+  if (q.get("foreign")) pane.classList.add("foreign");
+  if (q.get("foreign") === "2") pane.classList.add("foreign2");
+  if (q.get("fresh")) pane.classList.add("fresh");
+}
 import { config } from "/web/core/config.js";
 import { PlayerHost } from "/web/core/host.js";
 import { RENDERER_IDS } from "/web/renderers/registry.js";
@@ -51,17 +65,21 @@ const host = new PlayerHost(node, { filename:"t.wav", duration:180, sample_rate:
 document.getElementById("stage").appendChild(host.element);
 
 // Stub the media element so play/pause is observable without a real file.
+// ?real=1 leaves the real engine in place, for a test that hands the element
+// a real song (videotest.mjs).
 let playing = false;
-host.engine.play  = () => { playing = true;  host.markDirty(); return Promise.resolve(); };
-host.engine.pause = () => { playing = false; host.markDirty(); };
-host.engine.toggle = () => playing ? host.engine.pause() : host.engine.play();
-Object.defineProperty(host.engine, "playing", { get: () => playing });
-host.engine.update = () => Object.assign(host.engine.sig,
-  { playing, currentTime: 60, duration: 180, progress: 60/180 });
+if (!new URLSearchParams(location.search).get("real")) {
+  host.engine.play  = () => { playing = true;  host.markDirty(); return Promise.resolve(); };
+  host.engine.pause = () => { playing = false; host.markDirty(); };
+  host.engine.toggle = () => playing ? host.engine.pause() : host.engine.play();
+  Object.defineProperty(host.engine, "playing", { get: () => playing });
+  host.engine.update = () => Object.assign(host.engine.sig,
+    { playing, currentTime: 60, duration: 180, progress: 60/180 });
+}
 
 window.__host = host;
 window.__setZoom = z => { document.getElementById("pane").style.transform = `scale3d(${z},${z},1)`; };
-window.__isPlaying = () => playing;
+window.__isPlaying = () => host.engine.playing;
 window.__modes = RENDERER_IDS;
 window.__ready = true;
 </script>

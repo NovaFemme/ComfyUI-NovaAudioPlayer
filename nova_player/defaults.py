@@ -164,6 +164,12 @@ DEFAULT_COLOR_CONFIG = {
                 "halo.bubble.c":         "#e0304f",
                 "halo.bubble.d":         "#f5d020",
 
+                # -- ribbon (decorative 3D dotted wave) ------------------
+                "ribbon.bg":             "#030208ff",
+                "ribbon.left":           "#a43cff",   # bass end
+                "ribbon.mid":            "#ff4fc3",
+                "ribbon.right":          "#f2f5a6",   # treble end
+
                 # -- control hints ---------------------------------------
                 "tooltip.bg":            "#0b0d18f5",
                 "tooltip.border":        "#ffffff26",
@@ -185,6 +191,7 @@ DEFAULT_COLOR_CONFIG = {
                 "mode.rta_analyzer":     "#5a2d6f",
                 "mode.projected_guidance": "#1f4f7f",
                 "mode.halo":             "#8a1f5f",
+                "mode.ribbon":           "#7a2a8f",
 
                 # -- settings panel (HTML, styled from these tokens) -----
                 "panel.bg":              "#12101acc",
@@ -242,6 +249,10 @@ DEFAULT_COLOR_CONFIG = {
                 "halo.spike.mid":        "#1fa6d6",
                 "halo.spike.high":       "#22d3a7",
                 "halo.spike.tip":        "#c8fff0",
+                "ribbon.bg":             "#01060cff",
+                "ribbon.left":           "#1560b0",
+                "ribbon.mid":            "#1fa6d6",
+                "ribbon.right":          "#c8fff0",
                 "panel.accent":          "#38bdf8",
             },
             "ramps": {

@@ -18,8 +18,10 @@ only want something good to look at while your music plays, skip to
 6. [The settings drawer](#6-the-settings-drawer)
 7. [Halo: the view made for watching](#7-halo-the-view-made-for-watching)
 8. [Sequences: record a show, then sit back](#8-sequences-record-a-show-then-sit-back)
-9. [Tips](#9-tips)
-10. [If you get stuck](#10-if-you-get-stuck)
+9. [A background picture behind Halo](#9-a-background-picture-behind-halo)
+10. [Save as video](#10-save-as-video)
+11. [Tips](#11-tips)
+12. [If you get stuck](#12-if-you-get-stuck)
 
 ---
 
@@ -53,7 +55,7 @@ under **▶️ Nova Audio → Nova Player 🔊**.
 3. **Run the workflow.** The player loads the result and shows its waveform.
 4. **Press play.** That's the round button in the middle of the bottom row.
 5. **Change the view.** Click the coloured pill (it says `WAVEFORM`) to step
-   through the thirteen views.
+   through the fourteen views.
 6. **Make it bigger.** Drag the node's corner. The player fills the node.
 
 Nothing plays until you press play.
@@ -107,6 +109,7 @@ you're on.
 | **RTA Analyzer** | The spectrum in third-octave bars | ![](images/nodes/NovaPlayerNode-rta.png) |
 | **APG Meter** | Artifact measurements for tuning AI generation | ![](images/nodes/NovaPlayerNode-apg.png) |
 | **Halo** | A glowing ring that moves with the music. Purely for looks | ![](images/guide/halo.png) |
+| **Ribbon** | A 3D wave of glowing dots that twists with the music. Purely for looks | ![](images/nodes/NovaPlayerNode-ribbon.png) |
 
 Twelve of these are measurement views. **Halo** is different: it's made to be
 watched, and it's the one with [sequences](#8-sequences-record-a-show-then-sit-back).
@@ -150,12 +153,20 @@ view you're looking at**. Switch views and the drawer follows.
 - **Drag the drawer's left edge** to make it wider.
 - **One section is open at a time.** Click a heading to open it.
 - **Double-click a slider** to put that setting back to its default.
+- **Settings come in coloured cards.** Inside each section, related settings
+  sit together in a rounded card with its own colour and a small heading:
+  Halo's settings are split into Signal, Spikes, Ring, Motion and Bubbles, the
+  background into Picture, Sequence playback, Look, Music and Motion, and so
+  on, so you can find the one you want at a glance.
+
+![Settings grouped into cards](images/guide/drawer-cards.png)
 
 ### The sections
 
 | Section | What's in it |
 |---|---|
 | **⟨View⟩ · Settings** | Sliders and switches for the current view |
+| **⟨View⟩ · Background** | A picture behind the view, with its own effects (decorative views only, see section 9) |
 | **⟨View⟩ · Sequences** | Record and replay (decorative views only, see section 8) |
 | **⟨View⟩ · Colours** | Every colour the current view uses |
 | **Player chrome · Colours** | Colours of the buttons, bars and text around the view |
@@ -259,6 +270,42 @@ Open the drawer (the gear) to shape it. The settings, in the order they appear:
 bubble colours and the spikes: quiet, mid and loud spikes each have a colour,
 plus the tip colour that **Gradient** blends toward.
 
+### Ribbon: a 3D wave of dots
+
+**Ribbon** is the second view made for watching: a wave of glowing dots that
+swings out of a centre line and back, fanning into a twisting 3D ribbon. Bass
+moves the left end, highs the right (or bass in the middle), and the colours
+run from purple to pink to pale yellow. Like Halo it has a **Background**
+section and **Sequences**, and it can be saved as a video.
+
+![Ribbon](images/guide/ribbon.png)
+
+Open **Ribbon · Settings**:
+
+| Setting | What it does |
+|---|---|
+| **Intensity**, **Noise floor**, **High boost**, **Even out**, **Release** | How strongly and how quickly the wave reacts, the same as on Halo |
+| **Layout** | **Bass → highs** (bass on the left, highs on the right), or **Mirrored** with the bass in the middle for a symmetrical wave |
+| **Wave cycles** | How many ups and downs across the view |
+| **Wave speed** | How fast the wave travels. Negative runs it the other way |
+| **Wave height** | How tall the wave can get |
+| **Resting motion** | How much it moves when the music is quiet. 0 lies flat in silence |
+| **Smoothness** | How smoothly the height changes along the wave |
+| **Fade at the ends** | Calms the wave towards the left and right edges |
+| **Beat pulse** | How much the whole wave swells with the beat |
+| **Strands** | How many lines of dots make up the ribbon |
+| **Sweep** | How far the inner strands trail the outer one. More sweep looks more 3D |
+| **Dot spacing**, **Dot size** | How far apart and how big the dots are |
+| **Inner strands fade** | Dims the strands near the centre line |
+| **Glow** | A soft glow around the dots |
+| **3D depth** | Perspective: how much the ribbon leans and spreads as it turns |
+| **Twist** | How many turns the ribbon makes across the view |
+| **Twist speed** | How fast it rolls. 0 holds it still |
+| **Tilt** | Leans the whole ribbon towards you |
+
+**Colours.** Open **Ribbon · Colours** to set the background and the three
+wave colours: left end, middle and right end.
+
 ---
 
 ## 8. Sequences: record a show, then sit back
@@ -267,7 +314,7 @@ A sequence is a recording of you changing the settings. Play it back and the
 view performs those changes again, with the same timing, while the music plays.
 It works like recording a macro.
 
-Sequences are available on decorative views. Today that's **Halo**.
+Sequences are available on decorative views: **Halo** and **Ribbon**.
 
 ### Record one
 
@@ -332,7 +379,273 @@ tells you how many settings it ignored.
 
 ---
 
-## 9. Tips
+## 9. A background picture behind Halo
+
+Halo can show a picture of your own behind the ring: a photo, album art, a
+space scene, or an animation made of numbered frames. The picture has its own effects that move with the music,
+separate from the ring in front of it. It's **off** until you switch it on.
+
+![Halo over a background picture](images/guide/halo-background.png)
+
+### Where your files go
+
+Pictures and animations live in two folders next to each other. Both are
+created the first time you open the Background section:
+
+```
+ComfyUI/user/nova_player/
+├── backgrounds/                 single pictures
+│   ├── my-photo.jpg             ← straight in the folder
+│   └── Stage Shots/             ← or in a sub-folder, to keep sets apart
+│       └── guitar.png
+└── sequences/                   animations (image sequences)
+    └── Aurora/                  ← one sub-folder per animation
+        ├── 00001.png
+        ├── 00002.png
+        └── …
+```
+
+- **backgrounds/** holds single pictures, either in the folder itself or one
+  level down in a sub-folder. Sub-folders show up as headings in the picture
+  list, so you can keep album art, photos and so on apart.
+- **sequences/** holds animations. Each animation is a sub-folder of numbered
+  frames. Pictures loose in `sequences/` itself aren't used. (Recorded setting
+  sequences are also kept here, as `.json` files in folders named after a view
+  such as `halo/`. They don't get in the way.)
+
+The drawer always shows the folder for the source you've chosen under the
+list: **Image** shows the backgrounds folder, **Sequence** the sequences
+folder.
+
+**Samples.** The pack comes with two samples, so there's something to try
+straight away:
+
+- `sample/default_sample.png`, a picture (a speaker and sound waves on dark
+  blue), listed under **sample · included sample**.
+- `sample`, a 12-frame animation (480×270, frames `sample_01.png` …
+  `sample_12.png`), listed as **sample (12 frames, included sample)**.
+
+They're read from the pack itself, so nothing is copied into your folders. If
+you make your own folder called `sample` in `backgrounds/` or `sequences/`,
+yours is used instead.
+
+### Add your pictures
+
+1. Open `ComfyUI/user/nova_player/backgrounds/` (the drawer shows the full
+   path under the image list when **Source** is **Image**).
+2. Copy your pictures into it, or into a sub-folder of it. **PNG, JPG, WebP
+   and GIF** all work. Landscape pictures fit the player best.
+
+### Show one
+
+![The Background section](images/guide/drawer-background.png)
+
+1. Switch to **Halo** and open the drawer (the gear).
+2. Open **Halo · Background**.
+3. Press **↻** to read the folder.
+4. Pick a picture from the list. It appears straight away, and **Show
+   background** switches on by itself.
+
+Turn **Show background** off to go back to Halo's plain background. Your
+picture and effect settings are kept for next time.
+
+### Play an animation instead (image sequence)
+
+Instead of one picture, the background can be a folder of numbered pictures
+that play like a flip-book, in step with the song.
+
+![A sequence folder chosen in the Background section](images/guide/drawer-background-sequence.png)
+
+1. Inside the **sequences** folder, make a new folder, for example `Aurora`.
+2. Put your frames in it, numbered in order:
+
+   ```
+   ComfyUI/user/nova_player/sequences/Aurora/00001.png
+   ComfyUI/user/nova_player/sequences/Aurora/00002.png
+   …
+   ComfyUI/user/nova_player/sequences/Aurora/01000.png
+   ```
+
+   Most video tools can export a clip as numbered frames like this. A name in
+   front of the number works too (`aurora_01.png`, `aurora_02.png` …), as long
+   as every frame ends in its number. Any number of digits works, and a missing
+   number is simply skipped. Files whose name doesn't end in a number are
+   ignored.
+3. In **Halo · Background**, press **↻**, set **Source** to **Sequence** and
+   pick your folder. The list shows how many frames it has.
+4. Set **Playback fps**: how many frames play per second of song.
+5. **Speed follows music (±%)**: lets the animation speed up when the song
+   gets more intense (bass and loudness) and slow down when it calms, by at
+   most the percentage you set. 0 keeps a steady speed. It compares the music
+   with the song's own last few seconds, so a loud song doesn't simply run
+   fast throughout: build-ups and drops are what change the speed. 10–25 % is
+   subtle; 40–60 % is dramatic.
+6. **Loop the sequence** on: when the frames run out, it starts again. Off: it
+   stays on the last frame.
+
+Optional extras in the same card, all off until you switch them on:
+
+- **Ping-pong (forward, then back):** plays the frames forwards, then
+  backwards, then forwards again. A handful of images loops without a jump
+  back to the start.
+- **Blend between frames:** crossfades from each frame into the next instead
+  of cutting. With a few images and a low **Playback fps** (it now goes down
+  to 0.1, one image every 10 seconds) this turns stills into a smooth,
+  dreamy animation.
+- **Move on the beat:** the sequence keeps playing at about **Playback fps**,
+  but bunches its movement onto the beat: on every kick it surges forward,
+  then eases back into a slower glide until the next one. **Speed between
+  beats** sets how much keeps moving between beats (35 % by default; 0 % =
+  still between beats, 100 % = steady, the beats do nothing). The tempo is
+  measured from the music. With a slow set of stills (a low Playback fps) it
+  still changes image on every beat. When the beats stop, in a break or a
+  quiet intro, it goes back to its normal speed within a second instead of
+  freezing. With Blend on the movement is smooth.
+
+Under the folder the drawer tells you how long your frames last, for example
+*1000 frames · 41.7 s at 24 frames/s · then loops*. Matching that to your song
+is up to you: for a 3-minute song at 24 fps you'd need 4320 frames to cover it
+without looping.
+
+Good to know:
+
+- **The animation follows the song.** Pause the music and it pauses; jump to
+  another point and it jumps too.
+- **All the effects still work** on top of the animation, including the bass
+  zoom pulse and blur.
+- **Smooth playback:** frames are loaded a moment ahead as the song plays.
+  JPG or WebP frames about the size of your player load fastest. Very large
+  PNGs at a high fps may skip frames; the picture never goes blank, never
+  jumps back, it just holds the last frame that arrived.
+- **No song loaded?** On a node without audio (the demo), the sequence plays
+  on its own smooth clock from start to end. With a song it follows the song.
+
+### The effects
+
+| Setting | What it does |
+|---|---|
+| **Fit** | **Fill (crop)** covers the whole view. **Whole image** shows all of it, with black bars if the shape differs. **Stretch** fills the view without cropping |
+| **Darken** | Dims the picture so the ring stands out. Start around 0.3 |
+| **Blur (px)** | Softens the picture. A little blur makes the ring pop |
+| **Saturation** | 0 is black and white, 1 is normal, 2 is extra colourful |
+| **Vignette** | Darkens the edges |
+| **Bass zoom pulse** | The picture zooms in on every kick drum and eases back out. 0 is off |
+| **Bass sensitivity** | How easily the bass sets off the pulse, shake and flash. Raise it for quiet or soft music |
+| **Beat flash** | A short brightening on strong beats |
+| **Bass shake (px)** | The picture shudders with the bass |
+| **Shake vibrate** | Turns the shake from a smooth wobble (0) into a fast, buzzing vibration (1) that rattles on every bass note. Needs **Bass shake** above 0 |
+| **Slow drift** | A slow pan and breathe, even with no music |
+| **Slow rotate (°/s)** | Turns the picture slowly. Negative turns the other way |
+| **Colour cycle (°/s)** | Slowly shifts all the picture's colours around the rainbow |
+| **Ken Burns (slow zoom and pan)** | Each image slowly zooms in or out and drifts, in a different direction for each image: the classic documentary look. Works on a single picture too |
+| **Ken Burns amount** | How far it zooms and pans |
+
+**Recipes**
+
+- **Calm:** Darken 0.4, Blur 6, Slow drift 0.5, everything else 0.
+- **Club:** Bass zoom pulse 0.08, Beat flash 0.4, Bass shake 4, Darken 0.3.
+- **Trippy:** Colour cycle 20, Slow rotate 2, Blur 3.
+
+Background settings are ordinary settings: they're saved with the node, and
+they're recorded in [sequences](#8-sequences-record-a-show-then-sit-back), so a
+sequence can fade the picture in or turn up the pulse at the drop.
+
+---
+
+## 10. Save as video
+
+Turn what you see into a video file, with the song as its soundtrack. It works
+on every view, and is made for sharing a Halo show.
+
+![The Save as video section](images/guide/drawer-video.png)
+
+1. Set up the view the way you like it: settings, colours, background.
+2. Open the drawer (the gear) and open **Save as video**.
+3. Choose:
+   - **Size:** **1080p** is a good default. **720p** is smaller and quicker.
+     **1440p** is sharper. **Square** suits Instagram posts, **Vertical** suits
+     phone stories and shorts. **Node ×2** is twice the size of the view in
+     the node, with the same shape. (Hover over the list to see the exact
+     pixel sizes.)
+   - **FPS:** frames per second. 30 is smooth; 60 is smoother but needs a
+     faster computer.
+   - **Quality:** **YouTube** (the default) picks YouTube's recommended
+     quality for the size and frame rate you chose. Or pick Good, High, Very
+     high, Max or 4K max yourself; higher is sharper and makes a bigger file.
+   - **Size 4K** (3840 × 2160) is there too, for the sharpest YouTube upload.
+   - **Format:** leave on **Auto**. That's MP4 in Chrome, Edge and the ComfyUI
+     desktop app, which plays everywhere, and WebM in Firefox.
+   - **Start from the beginning:** on, the song starts from 0:00. Off, it
+     records from wherever the song is now.
+   - **Render faster than real time:** see below.
+4. Optional extras, each in its own card and off until you switch it on:
+   - **Fade:** **Fade in and out** fades the picture and the sound in at the
+     start and out over the song's last seconds. **Fade length** sets how
+     long.
+   - **Title:** **Show title** puts the song title (your file name, unless you
+     type one) and an optional **Artist** line over the video. Choose the
+     **Position**, and **Show for** a number of seconds (it fades in and out)
+     or *always*. While this section is open the node shows a preview.
+     Under **Title text** and **Artist text** each line has its own **Font**,
+     **Size** (% of the normal size, 30–300 %, so it looks the same at 720p
+     and 4K) and **Colour**. The font has to be installed on your computer;
+     if it is not, a similar one is used. Pick **Other (type a name)** to use
+     any installed font by its name, for example *Bebas Neue*.
+
+     ![The Title card: font, size and colour for each line](images/guide/drawer-title.png)
+
+   - **Logo:** **Show logo** puts a picture from your backgrounds folder in a
+     **Corner** (a PNG with a transparent background works best), with
+     **Size** and **Opacity**.
+   - **Save to:** **Downloads**, **ComfyUI output**
+     (`ComfyUI/output/nova_player/videos/`) or **Both**.
+5. Click **● Record video**. The song plays and a red **● REC** blinks in the
+   corner of the player.
+6. Wait for the song to finish. The video file is saved by itself, named
+   after the song and the view, for example
+   `My Song_halo_20261018-152243.mp4`.
+
+While it records:
+
+- **Only the visualisation is in the video**, at the full size you chose. The
+  buttons, meters and drawer are not.
+- **The sound is the song itself**, at full volume, even if you turned the
+  player down or muted it.
+- **It's real time.** A 3-minute song takes 3 minutes.
+- **Pausing the song pauses the video.** Press play to carry on.
+- **■ Stop & save** finishes early and saves what you have. **Discard** throws
+  it away.
+- **You can change settings while it records,** and the changes are in the
+  video. Playing a [sequence](#8-sequences-record-a-show-then-sit-back) during
+  the recording is a great way to make a show without touching anything.
+- **Keep the browser tab visible.** If you switch to another tab, the picture
+  freezes while the sound carries on.
+- The last video can be downloaded again with the **⬇** button.
+
+If the drawer says *only N fps drawn*, your computer can't draw that size fast
+enough: pick a smaller size or 30 fps, or use Render faster than real time.
+
+### Render faster than real time
+
+Tick **Render faster than real time** and the button becomes **▶ Render
+video**. The player then works through the whole song frame by frame without
+playing it:
+
+- **Every frame is drawn**, however heavy the view or big the size: no
+  dropped frames, so it's the best quality, especially at 4K or 60 fps.
+- **It's usually faster than playing the song** (several times faster on a
+  machine with a good graphics card), and the tab doesn't need to be in front.
+- The drawer shows progress, the speed and the time left; **Cancel** stops it.
+- It makes a **WebM** file (YouTube accepts it).
+- The node needs a song: run the workflow first. A recorded sequence that is
+  playing when you start is replayed in the render from its beginning.
+- It needs a recent Chrome, Edge or the ComfyUI desktop app (it uses the
+  browser's built-in video encoder). If your browser can't, the drawer says
+  so.
+
+---
+
+## 11. Tips
 
 - **Big screen?** Turn up **Text size** under **Display**.
 - **Drawer feels cramped?** Drag its left edge to widen it.
@@ -347,7 +660,7 @@ tells you how many settings it ignored.
 
 ---
 
-## 10. If you get stuck
+## 12. If you get stuck
 
 Try these first. They fix most problems:
 
@@ -367,7 +680,27 @@ Try these first. They fix most problems:
 | **I can't move or select the node** | Drag it by its **title bar**. Clicks on the player itself control the player. If the node fills the screen, zoom out with the mouse wheel first |
 | **Part of the Halo ring doesn't move** | Turn up **Even out** and **High boost** |
 | **Halo looks too busy or too bright** | Lower **Intensity** and **Pulse intensity**. Raise **Softness** |
-| **There's no Sequences section** | Sequences are only on decorative views. Switch to **Halo** |
+| **My sequence folder isn't in the list** | It must be a folder directly inside `ComfyUI/user/nova_player/sequences/` (not `backgrounds/`), and each frame's name must end in its number, like `00001.png` or `clip_01.png`. Press **↻** |
+| **My old sequence in `backgrounds/` disappeared from the list** | Sequences moved to the `sequences` folder (5 Nov 2026). A workflow that already uses it still plays it, but move the folder to `ComfyUI/user/nova_player/sequences/` to pick it again |
+| **The animation stutters or skips** | Lower **Playback fps**, or export smaller JPG or WebP frames |
+| **The animation stops on one picture** | It reached the last frame with **Loop the sequence** off. Turn loop on, or add more frames |
+| **The picture shakes, but doesn't vibrate** | Raise **Shake vibrate** towards 1. It only works when **Bass shake** is above 0 and there is bass in the song |
+| **I can't find the saved video** | It goes to your browser's downloads folder, like any download. The **⬇** button in Save as video downloads it again |
+| **The video has no sound** | The drawer says *no sound* while recording when the audio couldn't be captured. Press play on the player once, then record again |
+| **"Render faster than real time" can't be ticked** | Your browser has no WebCodecs. Use a recent Chrome, Edge or the ComfyUI desktop app |
+| **"Offline render needs a song"** | Run the workflow so the player has a file. The demo can't be rendered offline |
+| **The video isn't in ComfyUI's output folder** | Set **Save to** to **ComfyUI output** or **Both**, and restart ComfyUI once after updating (it's a new server route). Look in `ComfyUI/output/nova_player/videos/` |
+| **The title font looks like the normal one** | That font is not installed on this computer, so the browser used a similar one. Pick another, or install the font and choose **Other (type a name)** |
+| **The title shows the file name** | Type your own in **Title**. It only uses the file name when that box is empty |
+| **The video is choppy** | Choose a smaller **Size** or **30 fps**, close other heavy tabs, and keep the tab visible while it records |
+| **The video won't open on my phone or Mac** | You recorded WebM (Firefox). Record in Chrome or Edge to get MP4 |
+| **There's no Background section** | Backgrounds are only on decorative views. Switch to **Halo** or **Ribbon**. If it's still missing, restart ComfyUI |
+| **My picture isn't in the list** | Check it's in `ComfyUI/user/nova_player/backgrounds/` or one sub-folder down (the path is shown under the list), ends in .png, .jpg, .webp or .gif, and isn't over 64 MB. Then press **↻** |
+| **"This image could not be loaded"** | The file is damaged or not really an image, or it was renamed or deleted. Pick another, or press **↻** |
+| **The background list shows an error** | Restart ComfyUI (a full restart, not only a browser refresh) |
+| **The ring is hard to see over my picture** | Raise **Darken** and **Blur**, or lower **Saturation** |
+| **The picture doesn't pulse** | Raise **Bass zoom pulse** above 0, raise **Bass sensitivity**, and check the music is playing. Songs with little bass pulse less |
+| **There's no Sequences section** | Sequences are only on decorative views. Switch to **Halo** or **Ribbon** |
 | **Recording or the sequence list shows an error** | Restart ComfyUI (a full restart, not only a browser refresh) |
 | **My sequence file isn't in the list** | Check it's in `ComfyUI/user/nova_player/sequences/halo/` and ends in `.json`. Switch to another view and back |
 | **"Ignoring N unusable settings"** | Normal for a file from a different version. The rest of the sequence still plays |

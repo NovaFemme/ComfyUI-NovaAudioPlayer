@@ -20,6 +20,7 @@ behind individual decisions see [the design notes](design/).
   - [Two RMS conventions](#two-rms-conventions)
   - [The panel_info output](#the-panel_info-output)
 - [Recorded sequences](#recorded-sequences)
+- [Background images](#background-images)
 - [Where settings are stored](#where-settings-are-stored)
 - [HTTP endpoints](#http-endpoints)
 - [Local development and tests](#local-development-and-tests)
@@ -52,12 +53,13 @@ web/
     gfx.js               drawing primitives + the gfx object renderers receive
     host.js              DOM canvas, RAF loop, pointer input, per-node state
     sequences.js         recorded sequences: file API, validation, recorder, player
+    backdrop.js          background image behind decorative views: params, loader, effects
   renderers/
     registry.js          the single list everything else is derived from
     _template.js         copy this to add a view mode (not imported)
     waveform.js  spectrum.js  analyzer.js  spectrogram.js  combined.js
     peak_rms.js  lr_correlation.js  freq_percentages.js  combined_suite.js
-    fft_analyzer.js  rta_analyzer.js  projected_guidance.js  halo.js
+    fft_analyzer.js  rta_analyzer.js  projected_guidance.js  halo.js  ribbon.js
     _template_decorative.js   copy this for a decorative view (recorded sequences)
   ui/
     chrome.js            transport, meter, scrub, pills, hover glow, hit testing
@@ -95,7 +97,8 @@ For a **decorative** view (made to be watched, not read), copy
 `_template_decorative.js` instead. It is the same contract plus
 `sequences: true`, which adds [recorded sequences](#recorded-sequences) with no
 code of your own. Read its header before choosing param keys: your `params` are
-the sequence file format.
+the sequence file format. Add `backdrop: true` as well for an optional
+[background image](#background-images) behind the view.
 
 Any colour role your renderer declares must exist in `defaults.py`, or
 `palette.get()` returns **magenta** and warns — by design, so a missing role is
@@ -434,7 +437,7 @@ after it in a log the user has already been writing to.
 A standard feature for decorative renderers: the user records themselves
 changing a view's settings and replays it, once, N times or in a loop.
 A renderer opts in with `sequences: true`; `registry.supportsSequences(id)`
-also requires a non-empty `params`. Halo is the first.
+also requires a non-empty `params`. Halo and Ribbon have it.
 
 | Piece | Where |
 |---|---|
@@ -496,6 +499,236 @@ list the old value in `aliases` (Halo maps `circle → spin` and
 
 ---
 
+## Background images
+
+A picture behind a decorative view, with effects that follow the music. Off by
+default; per node, like every other renderer setting.
+
+A renderer opts in with `backdrop: true`; `registry.supportsBackdrop(id)` is
+the test. The registry then merges `BACKDROP_PARAMS` (all keys `bg*`, all
+tagged `section: "background"`) into that renderer's `paramSchema`, so they are
+saved, reset, recorded in sequences and validated exactly like its own params.
+The drawer leaves `section`-tagged params out of `⟨View⟩ · Settings` and builds
+a `⟨View⟩ · Background` section from them.
+
+| Piece | Where |
+|---|---|
+| Params, image loader, bass follower, `drawBackdrop()` | `web/core/backdrop.js` |
+| Drawing it before `renderer.frame()` | `host.js` `_draw()` |
+| The drawer section | `settings-panel.js` `backgroundSection()` |
+| Listing and serving files, safe names | `nova_player/backgrounds.py` |
+
+**Drawing order.** `host._draw()` calls `drawBackdrop(gfx, rect, sig, onLoad)`
+first and sets `gfx.backdrop` to its result (true only when an image was
+actually drawn). A renderer that paints an opaque background must skip it when
+`gfx.backdrop` is true — Halo does `if (!gfx.backdrop) fillRect(...)`.
+Everything else draws on top unchanged. A throw in the backdrop is caught and
+logged; the renderer still draws.
+
+**Source** (`bgSource`): one image (`bgImage`) or an image sequence
+(`bgFolder`, `bgFps`, `bgLoop`, below). **Effects** (`bg*` params): fit (cover / contain / stretch), darken, blur,
+saturation, vignette, bass zoom pulse with its own sensitivity, beat flash,
+bass shake with **Shake vibrate** (`bgShakeBuzz` 0–1: blends the smooth
+wobble into a frame-by-frame back-and-forth jitter of random size, driven by
+the un-smoothed bass level `store.bdRel` instead of the envelope; offsets are
+left in `store.bdShakeX/Y`), slow drift (pan + breathe), slow rotate, colour
+cycle (hue-rotate).
+Blur and saturation are baked into an offscreen copy keyed on
+image | size | fit | blur | saturation | dpr, so a static setting costs one
+`drawImage` per frame; only colour cycle uses a live canvas filter. Motion is
+accumulated from `dt` (a speed change never jumps). For cover and stretch the
+zoom never drops below what hides the edges for the current offset and angle.
+
+**The bass follower** averages 30–160 Hz (`freqDb` when present, else bytes),
+then normalises against a slow floor and a 2 s peak so the pulse works at any
+loudness. Attack 0.3 / release 0.85 smoothing; a beat is the level jumping
+0.28 above its 0.6 s average, at most every 180 ms, and drives the flash. Paused
+audio holds the last level. `needsOf()` turns on `freq` for any backdrop
+renderer.
+
+**Images** load once per page into a shared cache keyed by name
+(`loading` / `ready` / `error`); a load or failure calls back so the node
+redraws and the drawer updates. The drawer's ↻ re-reads the folder and clears
+the cache, so a replaced file is fetched again. A saved name whose file is gone
+shows as "(missing)" and the renderer draws its own background.
+
+**Image sequences.** `bgSource: "sequence"` plays a sub-folder of numbered
+frames (`<sequences>/<folder>/00001.png …`) instead of one image, locked to
+the song: `frameIndex(sig.currentTime, bgFps, count, bgLoop)` = ⌊t × fps⌋,
+wrapped when `bgLoop` is on, else clamped to the last frame. Paused holds,
+seeking jumps. A frame is an image whose name ends in a number, with any prefix
+(`00001.png`, `sample_01.png`), ordered by prefix then number (gaps allowed). The folder's frame list is fetched once
+per page (`getFrameList`). Frames are fetched and decoded with
+`createImageBitmap` (scaled down only when the view is under 1280 px wide), at
+most 6 at once, into one page-wide cache capped at `FRAME_CACHE` (96) frames
+and 320 MB decoded; a bitmap is `close()`d when evicted, frames idle for
+1.5 s are dropped, and a load the playhead has passed is aborted. Loads are
+aimed at where the playhead will be when they finish (running load time ×
+fps, up to 0.75 s ahead), so a machine that cannot decode every frame shows
+evenly spaced frames on time instead of every frame late. What is drawn: the
+exact frame, else the newest decoded frame before it but never older than the
+one on screen, else the frame on screen — never a frame from ahead, never a
+step back (a seek or loop wrap resets that). On an idle node (`sig.demo`, the
+synthetic demo) the sequence runs on its own smooth clock: the demo's playhead
+is made up, repeats every 18 s and ticks at 15 Hz.
+
+The first version cached up to 96 full-size `Image`s (≈ 800 MB of decoded
+1080p), requested every frame of a 1.5 s window at once and fell back to frames
+up to 3 s behind or ahead. On a user's machine at a high fps it fell further
+and further behind and jumped between scenes; and the idle demo's throttled
+ticks reset `sig.currentTime` to 0 on most frames, flicking the background
+back to its first frames. `dev/tests/seqstreamtest.mjs` covers both.
+
+**Sequence extras** (opt-in params): `bgPingPong` maps the linear frame
+number to 0 … n−1 … 1 (period 2n−2); `bgBlend` draws the next frame over the
+current one with alpha = the fractional position (two bake slots in
+`baked()`, so the next frame's copy is reused when it becomes current);
+`bgBeatStep` ("Move on the beat") accumulates the position on the song
+clock: each beat (`store.bdBeats`) adds (1 − `bgBeatRest`) × perBeat frames
+to a reservoir drained with an ease-out (τ = min(0.16 s, 0.3 × interval)),
+plus a steady glide of `bgBeatRest` × fps, rising to the full fps once no
+beat came for 1.6 intervals; perBeat = max(1, fps × interval), the interval
+an average of beat gaps between 0.25 and 1.2 s (`store.bdBeatIv`). Pausing
+holds it; offline renders move identically; `bgKenBurns` /
+`bgKenZoom` zoom 1+z/2 … 1+z and pan ±z/4 per frame across its visible time
+(direction hashed from the frame number; a single image swings over 20 s).
+"Never step back" is now judged on the linear frame number. `bgFps` goes
+down to 0.1.
+
+**Speed follows music** (`bgFpsReact`, 0–60 %): the frame position is then
+accumulated instead of computed — `pos += Δsong × fps × (1 + react × drive)`,
+where Δsong is the song clock's progress (so pause holds; a jump of more than
+1 s or backwards resets `pos = time × fps`) and `drive` ∈ [−1, 1] is
+`3 × (push − avg)`: `push` = 0.65 × bass envelope + 0.35 × level, smoothed
+over 0.35 s, `avg` its 8 s average. Relative to the song's recent level, so
+over a whole song the rate averages near the set fps. `store.bdRate` holds the
+current factor. `dev/tests/bgspeedtest.mjs`. Frame URLs carry a `?v=` that ↻ changes, and the route
+sends `max-age=600`, so replaced files are refetched only on ↻. Each new frame
+rebakes the blur/saturation copy, so blur on a sequence costs one filtered
+`drawImage` per frame. The drawer shows `N frames · length at fps · then
+loops/holds` to help match the folder to the song; matching is the user's job.
+
+**Files.** Pictures live in `<ComfyUI>/user/nova_player/backgrounds/`, at its
+top or one sub-folder down (a grouped picture's name is `<folder>/<file>`, and
+the list carries `group`). Image sequences are sub-folders of
+`<ComfyUI>/user/nova_player/sequences/`, the folder recorded setting sequences
+use (`sequences/<renderer>/<name>.json`; JSON-only folders have no frames and
+are never listed). Fallbacks `output/`, then the package's `/backgrounds/` and
+`/sequences/`; `NOVA_BACKGROUNDS_DIR` and `NOVA_SEQUENCES_DIR` override. One
+set of folders for every view. PNG, JPG, WebP, GIF, BMP, AVIF; files over
+64 MB are ignored. The listing returns `folder` and `seqFolder`; the drawer's
+hint shows the one for the chosen Source. The server only lists and reads:
+every path part must be a plain name (not hidden, no separators), the file an
+image, and its realpath inside its folder (symlinks out are refused).
+
+**Samples** ship in `nova_player/samples/backgrounds/sample/default_sample.png`
+(1280×720) and `nova_player/samples/sequences/sample/sample_01…12.png`
+(480×270). They are listed (`sample: true`) and served straight from the
+package after the user's folders, so nothing is copied; a user folder of the
+same name wins. **Old workflows:** a sequence still inside `backgrounds/` is
+played when named (`folder_for()` falls back to it) but no longer listed.
+
+---
+
+## Video export
+
+`web/core/video-export.js` + `host.videoStart/videoStop/videoCancel/videoState`
++ the drawer's `videoSection()` (shared by every view, like Display). Options
+live in the node state as `state.video` (`size`, `fps`, `mbps`, `format`,
+`fromStart`; `normaliseVideo` clamps them) and are saved with the workflow.
+
+**Recording.** Start seeks to 0 (if `fromStart`), awaits `engine.play()`, then
+`engine.captureAudio()` connects the graph's `MediaElementSource` to a
+`MediaStreamDestination` — before the gain node, so volume and mute do not
+reach the file. A `VideoRecording` owns an offscreen canvas at the file size,
+`canvas.captureStream(0)` plus that audio track, and a `MediaRecorder`
+(1 s timeslice, chunks in memory). If no audio graph can be built the video is
+recorded silent and the drawer says so.
+
+**Frames.** Each `_draw()` calls `_videoFrame(sig, L)`: when `rec.due()` (once
+per 1/fps), it draws the active renderer again — backdrop first, as on the
+node — into the offscreen canvas, then `pushFrame()` calls the track's
+`requestFrame()`. (With a fixed `captureStream(fps)`, Chromium took frames from
+a canvas outside the document only about once a second.) The drawing uses its
+own renderer store, so the node's smoothing and phases are untouched, and gets
+`renderer.resize()` whenever its params change (compared as JSON per frame).
+It is laid out at the node's proportions and scaled: logical height = the
+node's visualisation height clamped to 240–1080, `ctx.setTransform(k)` with
+`k = fileH / logical`, `gfx.dpr = k`. So text and line widths keep their
+relation to the picture, only sharper. The surface colour fills the frame
+first. Only the visualisation is drawn: no chrome, bench strip or drawer.
+
+**First frame.** Before playback starts, `primeBackdrop()` loads the
+background's first image or sequence frame at the file's size (≤ 4 s), and
+the `MediaRecorder` starts only after the first real frame has been handed to
+the track (`armed` → `warming` → `recording`). Started earlier, the file
+opened on the empty canvas: one black frame, which YouTube can pick as a
+thumbnail.
+
+**Ending.** The recording stops and saves when the media element reports
+`ended`, or — with loop on — when `currentTime` jumps back by more than 0.5 s
+after passing 1 s (one pass). Pausing the song pauses the MediaRecorder; a seek
+just continues. Stop & save, Discard, closing the node (saves), and new audio
+arriving (saves) also end it. Save = `Blob` → object URL → a hidden
+`<a download>` click; the URL is kept for "download again" and revoked on the
+next save. File name: `<song>_<view>_<yyyymmdd-hhmmss>.<ext>`.
+
+**Format.** `pickMime()` prefers H.264/AAC MP4 (`avc1…,mp4a…`), then WebM
+(VP9/VP8 + Opus). A bare `video/mp4` is used only when MP4 is asked for by
+name: plain Chromium accepts it and writes VP9 inside MP4, which many players
+refuse. While recording, the drawer shows size, fps, format, bytes, and a
+warning when fewer than 80 % of the frames could be drawn (too slow a machine
+for that size).
+
+**Extras** (all opt-in, `state.video`): `fade`/`fadeSec`: `fadeFactor(o,
+recT, songT, dur)` darkens the frame and drives a GainNode inserted between
+the song and the MediaStreamDestination (`captureAudio().gain`). `title`,
+`titleText`, `artistText`, `titlePos`, `titleHold`; per line
+`titleFont`/`artistFont` (a `TITLE_FONTS` key: a CSS family with fallbacks;
+`custom` uses `titleFontName`/`artistFontName`, cleaned to letters, digits,
+space, `_` and `-` by `fontFamily()`), `titleSize`/`artistSize` (30–300 % of
+6 % / 3.6 % of the frame height) and `titleColor`/`artistColor` (`#rrggbb`);
+and `logo`, `logoImage`
+(a backgrounds-folder picture), `logoCorner`, `logoSize`, `logoOpacity`:
+drawn by `drawOverlays()` on the finished frame (and on the node as a preview
+while the Save-as-video section is open). `mbps: 0` = `videoMbps()`, YouTube's
+recommended rate for the size/fps × 1.5. Size `2160p`. `saveTo` download /
+output / both: output POSTs the Blob to `/nova_player/videos?name=…`
+(`nova_player/videos.py`: safe name, .mp4/.webm only, never overwrites,
+streamed to a hidden temp file then renamed, 8 GB cap).
+
+**Offline render** (`offline: true`, `core/offline-render.js`): the song is
+fetched from `/nova_player/audio/<file>` and decoded at 48 kHz; an
+OfflineAudioContext runs the same analyser graph (same FFT size, smoothing)
+and is suspended at every frame time; `AudioEngine.offline()` reads it
+through the normal `update()` (analyser read rate kept at the live 30 Hz), so
+renderers see the live signal. The host draws each frame with a virtual clock
+(`now = 10⁶ + t·1000` ms, `phase = t·60·0.07`) through the same
+`_drawVideoFrame()` as real time, waiting (≤ 1.8 s) for `backdropSettled()`
+(the exact sequence frame) before encoding. WebCodecs VideoEncoder (VP9 at
+the level for the size, else VP8; keyframe every 2 s) and AudioEncoder (Opus
+192 kbit/s, fade applied to the samples) feed `core/webm-muxer.js`, a small
+dependency-free Matroska writer (SeekHead, Info, Tracks, Clusters on video
+keyframes, Cues). A recorded sequence playing at the start is cloned
+(`clonePlayer`) and ticked on the virtual clock. Progress, speed and ETA in
+`videoState().rendering`; cancel via an AbortController.
+
+**Limits.** Real-time recording happens in real time (use offline for more). A hidden tab stops `requestAnimationFrame`, so the
+video freezes while the audio continues — the drawer asks to keep the tab
+visible. Memory holds the whole file until it is saved (about 90 MB per
+minute at 12 Mbit/s).
+
+## Drawer cards
+
+Inside a section, related controls sit in `.nova-card` panels: rounded,
+tinted with an accent from `CARD_HUES` (in order, so neighbours differ), with a
+small uppercase title. Renderer params opt in with a `group` name
+(`{ group: "Spikes", type: "range", … }`); `groupedRows()` makes one card per
+group in order of first appearance, and params without one share a
+"Settings" card. Background params carry Picture / Sequence / Look / Music /
+Motion; Sequences, Save as video, colours and Display build their cards
+directly.
+
 ## Where settings are stored
 
 **On disk** (`config/`), shared by every node:
@@ -540,6 +773,11 @@ All under `/nova_player/`.
 | GET | `/sequences/{renderer}/{name}` | one sequence file |
 | POST | `/sequences/{renderer}` | save `{name, sequence}`; returns the name used |
 | DELETE | `/sequences/{renderer}/{name}` | delete one sequence |
+| GET | `/backgrounds` | `{folder, items: [{name, bytes}], folders: [{name, frames, first, last}]}` (creates the folder) |
+| GET | `/backgrounds/file/{name}` | the image itself |
+| GET | `/backgrounds/file/{folder}/{name}` | a picture in a sub-folder of backgrounds |
+| GET | `/backgrounds/seq/{folder}` | `{frames: [names]}` in numeric order |
+| GET | `/backgrounds/seq/{folder}/{name}` | one frame (`max-age=600`) |
 
 Every filename is basenamed and its realpath verified to stay inside the temp
 directory — the original passed URL input straight to `os.path.join`.

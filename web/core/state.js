@@ -44,6 +44,7 @@ export const DEFAULT_STATE = Object.freeze({
     openSection: "settings",
     colorScope: "node",
     overrides: { roles: {}, renderers: {} },
+    video: null,
 });
 
 const clamp01 = v => Math.max(0, Math.min(1, v));
@@ -66,6 +67,7 @@ export function normalise(value, validModes = null) {
         openSection: DEFAULT_STATE.openSection,
         colorScope: DEFAULT_STATE.colorScope,
         overrides: { roles: {}, renderers: {} },
+        video: null,
     };
 
     if (typeof value === "string") {
@@ -86,6 +88,15 @@ export function normalise(value, validModes = null) {
         if (typeof value.openSection === "string") out.openSection = value.openSection;
         if (value.colorScope === "node" || value.colorScope === "theme") {
             out.colorScope = value.colorScope;
+        }
+        // Video export options; video-export.js normalises the contents.
+        if (value.video && typeof value.video === "object" && !Array.isArray(value.video)) {
+            const v = {};
+            for (const [k, x] of Object.entries(value.video)) {
+                const t = typeof x;
+                if (t === "number" || t === "boolean" || t === "string") v[k] = x;
+            }
+            out.video = v;
         }
 
         const ov = value.overrides;
@@ -166,5 +177,6 @@ export function prune(state, basePalette, serverParams) {
         openSection: state.openSection,
         colorScope: state.colorScope,
         overrides: { roles, renderers },
+        ...(state.video ? { video: state.video } : {}),
     };
 }

@@ -90,6 +90,8 @@ export function checkSetting(schema, key, value) {
     const spec = schema && Object.prototype.hasOwnProperty.call(schema, key) ? schema[key] : null;
     if (!spec) return undefined;                                   // no such setting
     if (spec.type === "toggle") return typeof value === "boolean" ? value : undefined;
+    // A file name; whether it exists is the loader's business, not the schema's.
+    if (spec.type === "image" || spec.type === "folder") return typeof value === "string" && value.length <= 255 ? value : undefined;
     if (spec.type === "select") {
         if (typeof value !== "string") return undefined;
         const v = (spec.aliases && spec.aliases[value]) || value;
@@ -245,4 +247,14 @@ export class SequencePlayer {
         }
         return changed;
     }
+}
+
+/**
+ * A fresh copy of a player, from its start: the offline video render replays
+ * a sequence on its own clock without disturbing the one playing live.
+ */
+export function clonePlayer(p) {
+    const c = Object.create(Object.getPrototypeOf(p));
+    Object.assign(c, p, { params: {}, pass: 0, idx: 0, passStart: null, done: false, _elapsed: 0 });
+    return c;
 }

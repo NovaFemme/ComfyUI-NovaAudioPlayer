@@ -129,6 +129,7 @@ export function fillDemoSignal(sig, t) {
     sig.currentTime = t % LOOP;
     sig.progress = sig.currentTime / LOOP;
     sig.playing = true;
+    sig.demo = true;              // a made-up clock: nothing should sync to it
     sig.hasData = true;
     sig.frame++;
 }

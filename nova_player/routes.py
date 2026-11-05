@@ -23,6 +23,13 @@ Route map (all under the /nova_player/ namespace the node already owns):
     GET    /nova_player/sequences/{renderer}/{name}  one sequence
     POST   /nova_player/sequences/{renderer}         save {name, sequence}
     DELETE /nova_player/sequences/{renderer}/{name}  delete one
+
+    GET    /nova_player/backgrounds                 list background images
+    GET    /nova_player/backgrounds/file/{name}     one image
+    GET    /nova_player/backgrounds/file/{folder}/{name}  one image in a sub-folder
+    GET    /nova_player/backgrounds/seq/{folder}    frame names of an image sequence
+    GET    /nova_player/backgrounds/seq/{folder}/{name}  one frame
+    POST   /nova_player/videos?name=...             save a recorded video to output/
 """
 
 import io
@@ -33,6 +40,8 @@ import folder_paths
 
 from .config_manager import manager
 from .sequences import store as sequence_store
+from .backgrounds import store as background_store
+from .videos import store as video_store, MAX_BYTES as VIDEO_MAX_BYTES
 from .peaks_cache import get_cached_peaks, cache_peaks, read_peaks_sidecar
 
 logger = logging.getLogger("NovaAudioPlayer")
@@ -371,6 +380,87 @@ def register_routes() -> bool:
         ok, result = sequence_store.delete(request.match_info["renderer_id"],
                                            request.match_info["name"])
         return _seq_reply(ok, result, "message")
+
+    # ------------------------------------------------------------------
+    # Background images (decorative renderers). See backgrounds.py.
+    # ------------------------------------------------------------------
+
+    @routes.get("/nova_player/backgrounds")
+    async def list_backgrounds(request):
+        ok, result = background_store.list()
+        if not ok:
+            return web.json_response({"status": "error", "message": result}, status=500)
+        return web.json_response({"status": "success", **result})
+
+    @routes.get("/nova_player/backgrounds/file/{name}")
+    async def serve_background(request):
+        return _background_file(request.match_info["name"])
+
+    @routes.get("/nova_player/backgrounds/file/{folder}/{name}")
+    async def serve_grouped_background(request):
+        return _background_file(f'{request.match_info["folder"]}/{request.match_info["name"]}')
+
+    def _background_file(name):
+        ok, result = background_store.resolve(name)
+        if not ok:
+            return web.json_response({"status": "error", "message": result},
+                                     status=404 if result == "Not found" else 400)
+        path, mime = result
+        return web.FileResponse(path, headers={"Content-Type": mime,
+                                               "Cache-Control": "no-cache"})
+
+    @routes.get("/nova_player/backgrounds/seq/{folder}")
+    async def list_background_frames(request):
+        ok, result = background_store.frames(request.match_info["folder"])
+        if not ok:
+            return web.json_response({"status": "error", "message": result},
+                                     status=404 if result == "Not found" else 400)
+        return web.json_response({"status": "success", "frames": result})
+
+    @routes.get("/nova_player/backgrounds/seq/{folder}/{name}")
+    async def serve_background_frame(request):
+        ok, result = background_store.resolve_frame(request.match_info["folder"],
+                                                    request.match_info["name"])
+        if not ok:
+            return web.json_response({"status": "error", "message": result},
+                                     status=404 if result == "Not found" else 400)
+        path, mime = result
+        # Frames stream at up to 60/s; let the browser reuse them for a while
+        # instead of revalidating each one. ↻ in the drawer busts this.
+        return web.FileResponse(path, headers={"Content-Type": mime,
+                                               "Cache-Control": "max-age=600"})
+
+    # ------------------------------------------------------------------
+    # Save as video → ComfyUI's output folder. See videos.py.
+    # ------------------------------------------------------------------
+
+    @routes.post("/nova_player/videos")
+    async def save_video(request):
+        ok, result = video_store.target(request.query.get("name"))
+        if not ok:
+            return web.json_response({"status": "error", "message": result}, status=400)
+        path, temp, final = result
+        size = 0
+        try:
+            with open(temp, "wb") as f:
+                # Streamed in pieces: a 4K video is far bigger than aiohttp's
+                # request size limit, which only applies to read()/post().
+                async for chunk in request.content.iter_chunked(1 << 20):
+                    size += len(chunk)
+                    if size > VIDEO_MAX_BYTES:
+                        raise ValueError("File too large")
+                    f.write(chunk)
+        except Exception as e:
+            video_store.discard(temp)
+            return web.json_response({"status": "error", "message": str(e)}, status=400)
+        if size == 0:
+            video_store.discard(temp)
+            return web.json_response({"status": "error", "message": "Empty upload"}, status=400)
+        ok, msg = video_store.finish(temp, path)
+        if not ok:
+            video_store.discard(temp)
+            return web.json_response({"status": "error", "message": msg}, status=409)
+        return web.json_response({"status": "success", "name": final, "path": path, "bytes": size})
 
     logger.info("[NovaAudioPlayer] Routes registered")
     return True

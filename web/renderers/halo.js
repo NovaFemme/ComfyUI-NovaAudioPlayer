@@ -174,6 +174,8 @@ export default {
     // Decorative: offers recorded sequences (core/sequences.js) — the user
     // records themselves playing with these settings and replays it.
     sequences: true,
+    // ...and a background image behind it (core/backdrop.js), off by default.
+    backdrop: true,
 
     // freqDb: the unclamped float spectrum. The byte spectrum floors every
     // bin below -100 dBFS at 0, which on real material is most of the top
@@ -184,38 +186,38 @@ export default {
 
     params: {
         // -- signal
-        gain:      { type: "range", min: 0.2, max: 3,    step: 0.05, default: 1.2,  label: "Intensity" },
-        floor:     { type: "range", min: 0,   max: 0.7,  step: 0.01, default: 0.28, label: "Noise floor" },
-        highBoost: { type: "range", min: 0,   max: 4,    step: 0.1,  default: 1,    label: "High boost" },
-        balance:   { type: "range", min: 0,   max: 1,    step: 0.05, default: 0.6,  label: "Even out" },
-        release:   { type: "range", min: 0.5, max: 0.97, step: 0.01, default: 0.86, label: "Release" },
+        gain:      { group: "Signal", type: "range", min: 0.2, max: 3,    step: 0.05, default: 1.2,  label: "Intensity" },
+        floor:     { group: "Signal", type: "range", min: 0,   max: 0.7,  step: 0.01, default: 0.28, label: "Noise floor" },
+        highBoost: { group: "Signal", type: "range", min: 0,   max: 4,    step: 0.1,  default: 1,    label: "High boost" },
+        balance:   { group: "Signal", type: "range", min: 0,   max: 1,    step: 0.05, default: 0.6,  label: "Even out" },
+        release:   { group: "Signal", type: "range", min: 0.5, max: 0.97, step: 0.01, default: 0.86, label: "Release" },
         // -- spikes
-        streaks:   { type: "range", min: 60,  max: 360,  step: 10,   default: 300,  label: "Streaks" },
-        spread:    { type: "range", min: 0.2, max: 2,    step: 0.05, default: 1,    label: "Streak length" },
-        width:     { type: "range", min: 0.5, max: 5,    step: 0.1,  default: 1.6,  label: "Spike width" },
-        soft:      { type: "range", min: 0,   max: 1,    step: 0.05, default: 0.55, label: "Softness" },
-        gradient:  { type: "range", min: 0,   max: 1,    step: 0.05, default: 0.6,  label: "Gradient" },
+        streaks:   { group: "Spikes", type: "range", min: 60,  max: 360,  step: 10,   default: 300,  label: "Streaks" },
+        spread:    { group: "Spikes", type: "range", min: 0.2, max: 2,    step: 0.05, default: 1,    label: "Streak length" },
+        width:     { group: "Spikes", type: "range", min: 0.5, max: 5,    step: 0.1,  default: 1.6,  label: "Spike width" },
+        soft:      { group: "Spikes", type: "range", min: 0,   max: 1,    step: 0.05, default: 0.55, label: "Softness" },
+        gradient:  { group: "Spikes", type: "range", min: 0,   max: 1,    step: 0.05, default: 0.6,  label: "Gradient" },
         // -- ring
-        size:      { type: "range", min: 0.3, max: 0.9,  step: 0.01, default: 0.58, label: "Ring size" },
-        aspect:    { type: "range", min: 1,   max: 2.2,  step: 0.05, default: 1.45, label: "Ellipse width" },
-        fitWidth:  { type: "toggle", default: true, label: "Fit to view width" },
-        tilt:      { type: "range", min: -90, max: 90,   step: 1,    default: 0,    label: "Tilt (° to vertical)" },
+        size:      { group: "Ring", type: "range", min: 0.3, max: 0.9,  step: 0.01, default: 0.58, label: "Ring size" },
+        aspect:    { group: "Ring", type: "range", min: 1,   max: 2.2,  step: 0.05, default: 1.45, label: "Ellipse width" },
+        fitWidth:  { group: "Ring", type: "toggle", default: true, label: "Fit to view width" },
+        tilt:      { group: "Ring", type: "range", min: -90, max: 90,   step: 1,    default: 0,    label: "Tilt (° to vertical)" },
         // -- motion
-        spinMode:  { type: "select", default: "spin", label: "Motion", aliases: LEGACY_SPIN,
+        spinMode:  { group: "Motion", type: "select", default: "spin", label: "Motion", aliases: LEGACY_SPIN,
                      options: [{ value: "spin", label: "Spin" },
                                { value: "rotate", label: "Rotate (3D)" },
                                { value: "both", label: "Spin + rotate" },
                                { value: "off", label: "Off" }] },
-        spin:      { type: "range", min: -0.5, max: 0.5, step: 0.01, default: 0.04, label: "Spin speed (rev/s)" },
-        rotate:    { type: "range", min: -0.5, max: 0.5, step: 0.01, default: 0.08, label: "Rotate speed (rev/s)" },
-        depth:     { type: "range", min: 0,   max: 1,    step: 0.05, default: 0.8,  label: "3D depth (Rotate)" },
-        pulse:     { type: "range", min: 0,   max: 0.6,  step: 0.01, default: 0.12, label: "Beat pulse" },
-        pulseGain: { type: "range", min: 0,   max: 3,    step: 0.05, default: 1,    label: "Pulse intensity" },
-        glow:      { type: "toggle", default: true, label: "Core glow" },
+        spin:      { group: "Motion", type: "range", min: -0.5, max: 0.5, step: 0.01, default: 0.04, label: "Spin speed (rev/s)" },
+        rotate:    { group: "Motion", type: "range", min: -0.5, max: 0.5, step: 0.01, default: 0.08, label: "Rotate speed (rev/s)" },
+        depth:     { group: "Motion", type: "range", min: 0,   max: 1,    step: 0.05, default: 0.8,  label: "3D depth (Rotate)" },
+        pulse:     { group: "Motion", type: "range", min: 0,   max: 0.6,  step: 0.01, default: 0.12, label: "Beat pulse" },
+        pulseGain: { group: "Motion", type: "range", min: 0,   max: 3,    step: 0.05, default: 1,    label: "Pulse intensity" },
+        glow:      { group: "Motion", type: "toggle", default: true, label: "Core glow" },
         // -- bubbles
-        bubbles:    { type: "range", min: 0,   max: 3,   step: 0.1,  default: 0.7,  label: "Bubbles" },
-        bubbleSize: { type: "range", min: 0.3, max: 4,   step: 0.05, default: 1,    label: "Bubble size" },
-        bubbleSoft: { type: "range", min: 0,   max: 1,   step: 0.05, default: 0,    label: "Bubble softness" },
+        bubbles:    { group: "Bubbles", type: "range", min: 0,   max: 3,   step: 0.1,  default: 0.7,  label: "Bubbles" },
+        bubbleSize: { group: "Bubbles", type: "range", min: 0.3, max: 4,   step: 0.05, default: 1,    label: "Bubble size" },
+        bubbleSoft: { group: "Bubbles", type: "range", min: 0,   max: 1,   step: 0.05, default: 0,    label: "Bubble softness" },
     },
 
     roles: ["text.dim", "halo.bg", ...SPIKE_ROLES, "halo.core", ...BUBBLE_ROLES],
@@ -402,8 +404,11 @@ export default {
         const punch = Math.max(0.2, 1 + 0.45 * (pulseGain - 1) * store.level);
 
         clipped(ctx, rect, () => {
-            ctx.fillStyle = palette.get("halo.bg");
-            ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+            // With a background image showing, the host has already painted it.
+            if (!gfx.backdrop) {
+                ctx.fillStyle = palette.get("halo.bg");
+                ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+            }
 
             // Bubbles, behind the ring. Batched by (colour, alpha step) the
             // same way as the streaks: one path per bucket, sixteen buckets.

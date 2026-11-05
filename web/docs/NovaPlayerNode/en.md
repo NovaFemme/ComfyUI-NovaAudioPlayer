@@ -1,12 +1,13 @@
 # ComfyUI-NovaAudioPlayer
 
-An audio player node with thirteen live visualisers, a whole-file measurement
+An audio player node with fourteen live visualisers, a whole-file measurement
 strip computed in Python, and a theme system you can drive from inside the node.
 
 The views: waveform, spectrum/EQ, analyzer (goniometer + phase correlation),
 spectrogram, combined, peak/RMS, L/R correlation, frequency bands, combined
-suite, FFT analyzer, RTA analyzer, the APG artifact meter, and Halo (a
-decorative burst ring, display only).
+suite, FFT analyzer, RTA analyzer, the APG artifact meter, Halo (a
+decorative burst ring) and Ribbon (a decorative 3D dotted wave), both display
+only.
 
 ## Output
 
@@ -121,7 +122,7 @@ An individual ramp can pin its own space with
 
 Opened with the gear. It is scoped to the view you are currently looking at:
 switch the view with the pill and the drawer follows. One section is open at a
-time: the active view's settings, its sequences (decorative views only), its
+time: the active view's settings, its background and sequences (decorative views only), its
 colours, the shared player chrome colours, and **Display** (text size, bar
 relief, control hints). Drag the drawer's left edge to widen it. Double-click a
 slider to reset that setting to its default.
@@ -147,7 +148,7 @@ never silently discards them; **Reset node** clears them when you want that.
 **New** and **Save as** name a theme; that is the only decision that needs
 confirming, and it uses an inline field rather than a browser prompt.
 
-## Sequences (Halo)
+## Sequences (Halo, Ribbon)
 
 Decorative views can record you changing their settings and replay it.
 
@@ -165,6 +166,53 @@ Files live in `ComfyUI/user/nova_player/sequences/<view>/<name>.json`. Back the
 folder up, or copy other people's files into it; the list re-reads the folder
 when you choose the view. Settings a file names that this view cannot use are
 skipped.
+
+## Background image (Halo, Ribbon)
+
+Decorative views can show a picture behind them. Off by default.
+
+1. Put PNG, JPG, WebP or GIF files in `ComfyUI/user/nova_player/backgrounds/`,
+   or in sub-folders of it (the drawer shows the path).
+2. Open **Halo · Background**, press **↻**, pick an image. Picking one switches
+   **Show background** on.
+
+For an animation, put numbered frames in a sub-folder of
+`ComfyUI/user/nova_player/sequences/` (`sequences/<name>/00001.png`, `00002.png` …,
+or `name_01.png` …), set **Source** to
+**Sequence** and pick the folder. Frames follow the song at **Playback fps**
+(frame = song time × fps); **Loop the sequence** wraps, off holds the last
+frame. **Speed follows music (±%)** lets the frame rate rise and fall with
+the bass and loudness, by at most that much. The drawer shows how long the
+frames last at that speed.
+
+The pack includes two samples to try: the picture `sample/default_sample.png`
+and the 12-frame sequence `sample`. They are read from the pack, and your own
+folder named `sample` takes their place.
+
+Effects, separate from the view in front: fit, darken, blur, saturation,
+vignette, **bass zoom pulse** and its sensitivity, beat flash, bass shake
+(**Shake vibrate** turns it into a buzz),
+slow drift, slow rotate, colour cycle. They are ordinary per-node settings, so
+they can be recorded in a sequence. Restart ComfyUI after updating the pack:
+the image list is a new server route.
+
+## Save as video
+
+Drawer → **Save as video**: choose size (720p, 1080p, 1440p, square, vertical,
+or twice the node), frame rate, quality and format, then **● Record video**.
+The song plays (from the start, unless you untick that) and the active view is
+recorded with the song's audio; when the song ends the file downloads. Only
+the visualisation is recorded, not the controls. It runs in real time; pausing
+the song pauses the recording, **■ Stop & save** saves early, **Discard**
+throws it away. Keep the tab visible while recording. MP4 in Chrome, Edge and
+the desktop app; WebM in Firefox.
+
+Optional (toggles): fade in/out; title + artist overlay (font, size and colour per line); logo from the
+backgrounds folder; 4K; Quality "YouTube" (recommended bit rate); Save to
+Downloads / ComfyUI output (`output/nova_player/videos/`) / both; **Render
+faster than real time** (whole song, every frame, WebM, needs WebCodecs).
+Image sequences add ping-pong, blend between frames, move on the beat (surges on each beat, glides between)
+and Ken Burns. Settings in the drawer are grouped into coloured cards.
 
 ## Where settings are stored
 
@@ -189,6 +237,11 @@ overrides into a named theme on disk and clears them from the node.
 | POST | `/nova_player/config/renderer/{id}` | persist renderer params |
 | POST | `/nova_player/config/reload` | re-read both files from disk |
 | DELETE | `/nova_player/config/theme/{name}` | delete a theme |
+| GET | `/nova_player/backgrounds` | list background images and the folder |
+| GET | `/nova_player/backgrounds/file/{name}` | one background image |
+| GET | `/nova_player/backgrounds/file/{folder}/{name}` | one image in a sub-folder |
+| GET | `/nova_player/backgrounds/seq/{folder}` | frame names of an image sequence |
+| GET | `/nova_player/backgrounds/seq/{folder}/{name}` | one frame |
 
 A missing or malformed config file never stops the node: values fall back to
 `nova_player/defaults.py` and the parse error is logged with its line number.

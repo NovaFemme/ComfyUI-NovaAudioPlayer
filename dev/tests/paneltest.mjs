@@ -18,7 +18,9 @@ console.log("1. scoped to the active renderer only");
 console.log("   sections:", (await sections()).map(s => s.id).join(", "));
 const heads = await p.evaluate(() => [...document.querySelectorAll(".nova-panel summary")].map(s=>s.textContent));
 console.log("   headings:", heads.join(" | "));
-console.log("   -> only ANALYZER + chrome:", heads.every(h => /ANALYZER|chrome/i.test(h)) ? "PASS" : "FAIL");
+// "Display" (text size, bar relief, hints) and "Save as video" are shared by
+// every view by design.
+console.log("   -> only ANALYZER + chrome + display + video:", heads.every(h => /ANALYZER|chrome|^Display$|^Save as video$/i.test(h)) ? "PASS" : "FAIL");
 
 console.log("\n2. single-open accordion");
 await p.click('.nova-panel details[data-section="colours"] summary');
@@ -74,7 +76,9 @@ await p.waitForTimeout(1600);
 const rp = await p.evaluate(async () => (await (await fetch("/nova_player/config",{cache:"no-store"})).json()).renderers.analyzer);
 console.log("   analyzer params on disk:", JSON.stringify(rp));
 console.log("   no save button in the panel:",
-  await p.evaluate(() => ![...document.querySelectorAll(".nova-panel__body .nova-btn")].length) ? "PASS" : "FAIL");
+  // Settings apply live; the video section's Record/Stop buttons are actions, not saves.
+  await p.evaluate(() => ![...document.querySelectorAll(".nova-panel__body .nova-btn")]
+    .filter(b => !b.closest('details[data-section="video"]')).length) ? "PASS" : "FAIL");
 
 console.log("\n6. new theme / save as, no window.prompt");
 let sawPrompt = false;

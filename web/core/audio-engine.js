@@ -173,6 +173,41 @@ export class AudioEngine {
         this.el.addEventListener("play", this._onPlay);
     }
 
+    /**
+     * An engine with no <audio> element, reading analysers that live in an
+     * OfflineAudioContext — the offline video render (core/offline-render.js).
+     * update(now) then fills `sig` exactly as it does live; the caller sets
+     * `el.currentTime` and passes the song time (ms) as `now`.
+     */
+    static offline(analyserL, analyserR, opts = {}) {
+        const e = Object.create(AudioEngine.prototype);
+        e.filename = null;
+        e.idle = false;
+        e.demo = false;
+        e.duration = opts.duration || 0;
+        e.stereo = opts.stereo !== false;
+        e.fftSize = analyserL.fftSize;
+        e.smoothing = analyserL.smoothingTimeConstant;
+        // The same analyser read rate as live, so spectrum smoothing looks the same.
+        e.interval = 1000 / (opts.analyserFps || 30) - 0.5;
+        e._volume = 1; e._muted = false;
+        e._lastUpdate = -Infinity; e._clipHold = -Infinity;
+        e._peakHold = 0; e._peakHoldTime = 0;
+        e.peakHoldMs = opts.peakHoldMs ?? 300;
+        e.wantFloatFreq = !!opts.wantFloatFreq;
+        e.el = { currentTime: 0, paused: false, ended: false, duration: e.duration };
+        e.sig = {
+            ready: false, hasData: false, playing: true, frame: 0,
+            freq: null, freqDb: null, timeL: null, timeR: null,
+            levelL: 0, levelR: 0, peakHold: 0, clip: false, corrRaw: 0,
+            sampleRate: analyserL.context.sampleRate, binCount: 0, fftSize: e.fftSize,
+            currentTime: 0, progress: 0, duration: e.duration, demo: false,
+        };
+        e._adopt({ analyserL, analyserR, gain: { gain: { value: 1 } }, source: null });
+        if (e.wantFloatFreq && !e.sig.freqDb) e.sig.freqDb = new Float32Array(e.sig.freq.length);
+        return e;
+    }
+
     // -- graph ------------------------------------------------------------
 
     /**
@@ -260,6 +295,7 @@ export class AudioEngine {
     }
 
     _adopt(graph) {
+        this._graph = graph;
         this.analyserL = graph.analyserL;
         this.analyserR = graph.analyserR;
         this.gain = graph.gain;
@@ -286,6 +322,30 @@ export class AudioEngine {
         this.sig.sampleRate = this.analyserL.context.sampleRate;
 
         this.gain.gain.value = this._muted ? 0 : this._volume;
+    }
+
+    /**
+     * A MediaStream of the song for recording (video export), tapped at the
+     * source — before volume and mute, so the file is full level. Returns
+     * { stream, release } or null when there is no audio graph yet.
+     */
+    captureAudio() {
+        if (!this.ensureGraph() || !this._graph || !this._graph.source) return null;
+        try {
+            const src = this._graph.source, ctx = src.context;
+            if (ctx.state === "suspended") ctx.resume().catch(() => {});
+            const dest = ctx.createMediaStreamDestination();
+            // A gain of its own between the song and the recording, so a video
+            // can fade in and out without touching what the speakers play.
+            const fadeGain = ctx.createGain();
+            src.connect(fadeGain);
+            fadeGain.connect(dest);
+            return { stream: dest.stream, gain: fadeGain,
+                     release: () => { try { src.disconnect(fadeGain); fadeGain.disconnect(); } catch { /* gone */ } } };
+        } catch (e) {
+            console.warn("[NovaPlayer] could not capture audio for video:", e.message);
+            return null;
+        }
     }
 
     // -- transport --------------------------------------------------------
@@ -356,6 +416,13 @@ export class AudioEngine {
      */
     update(now = performance.now()) {
         const sig = this.sig;
+        // The idle demo keeps its own transport (its own clock, "playing"). The
+        // throttled ticks in between must not reset it to the empty element's
+        // 0:00 / paused: they did, so every other frame said "time 0, stopped",
+        // and an image-sequence background flicked back to its first frames.
+        const demoing = this.idle && !(this.playing && sig.ready) && this.demo;
+        sig.demo = demoing;
+        if (demoing && now - this._lastUpdate < 66) return sig;
         sig.playing = this.playing;
         sig.currentTime = this.el.currentTime;
         sig.duration = this.duration || this.el.duration || 0;
