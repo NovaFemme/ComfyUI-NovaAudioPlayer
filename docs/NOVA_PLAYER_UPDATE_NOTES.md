@@ -1,9 +1,10 @@
 # Nova Player — update notes and release-agent handoff
 
-**Written 2 October 2026.** Covers the Nova Player work done 29 September to
-2 October 2026: twelve commits on top of `1d7a4c1` (GitHub `main` on 29 Sep).
-Current `pyproject.toml` version is **2.6.1**; this work is not yet versioned
-(see [Decisions for a human](#decisions-for-a-human)).
+**Written 2 October 2026, updated 5 November 2026.** Covers the Nova Player
+work from 29 September 2026. The first part shipped in **2.7.0**. The work from
+18 October to 5 November (backgrounds, image sequences, Ribbon, Save as video,
+drawer cards, samples) is **2.8.0**: eleven commits on top of `a52f86f`
+(release 2.7.0), then the README and the version.
 
 | Part | For |
 |---|---|
@@ -330,7 +331,8 @@ drawer.
 
 ### Decisions for a human
 
-1. **Version number.** This adds features, so 2.7.0 fits better than 2.6.2.
+1. **Version number.** Decided: the 18 Oct – 5 Nov work adds features, so it is
+   **2.8.0** (the earlier work shipped as 2.7.0).
 2. **README screenshots.** Replace the two old-drawer images and the harness
    renders with real captures before publishing, or ship as is.
 3. **Drawer default width.** Keep 248 px or raise it for the larger controls.

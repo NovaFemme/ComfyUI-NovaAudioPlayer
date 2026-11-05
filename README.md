@@ -12,6 +12,33 @@ the audio you are actually looking at, and the same number is what gets logged.
 
 ---
 
+## New in 2.8.0: music videos from the player
+
+![A video rendered by Nova Player: Ribbon over the sample animation, with a title and a logo](docs/images/guide/video-clip.gif)
+
+*A clip the player rendered by itself (Render faster than real time): the
+Ribbon view over the included sample animation, with a title and a logo.*
+
+- **Ribbon**, a new decorative view: a 3D dotted wave that twists with the
+  music. [More](#fourteen-views-one-button)
+- **Background pictures and animations** behind the decorative views (Halo,
+  Ribbon), with their own music-driven effects. Pictures go in
+  `user/nova_player/backgrounds/` (sub-folders are fine), animations as folders
+  of numbered frames in `user/nova_player/sequences/`. A sample of each comes
+  with the pack. [More](#a-background-picture-that-moves-with-the-bass)
+- **Animation controls:** ping-pong, blending between frames, **Move on the
+  beat** (surges forward on every kick), **Speed follows music**, Ken Burns
+  zoom and pan.
+- **Save as video:** the view and the song as an MP4 or WebM file, up to 4K at
+  60 fps, with fade in/out, a title and artist (your font, size and colour) and
+  a logo. **Render faster than real time** makes the whole video without
+  playing the song and never drops a frame. Saves to your downloads, ComfyUI's
+  output folder or both. [More](#save-as-video)
+- **A tidier settings drawer:** every section is split into coloured cards,
+  so you can find a setting at a glance.
+
+---
+
 ## Install
 
 **From the Comfy Registry** — the supported route:
@@ -318,6 +345,12 @@ what you have.
 display preferences rather than theme content, so switching theme does not
 change them.
 
+Every section's settings come in **coloured cards**, one per group (for
+Halo: Signal, Spikes, Ring, Motion, Bubbles; for the background: Picture,
+Sequence playback, Look, Music, Motion), so a setting is quick to find.
+
+<img src="docs/images/guide/drawer-cards.png" alt="Settings grouped into coloured cards" width="300">
+
 ### Sequences: record a show, then sit back
 
 Some views are made to be watched rather than read: **Halo** and **Ribbon**. These
@@ -366,10 +399,34 @@ Or play an **animation**: put a folder of numbered frames (`00001.png`,
 the last frame when they run out. **Speed follows music** lets the animation
 run a little faster in the intense parts and slower in the quiet ones.
 
+Where the files go:
+
+```
+ComfyUI/user/nova_player/
+├── backgrounds/            pictures: in the folder itself…
+│   └── Album Art/          …or one sub-folder down, to keep sets apart
+│       └── cover.jpg
+└── sequences/              animations: one folder of numbered frames each
+    └── Aurora/
+        ├── 00001.png
+        └── 00002.png …
+```
+
+The drawer shows the right folder for the **Source** you choose: the
+backgrounds folder for **Image**, the sequences folder for **Sequence**.
+
+![The Background section with the sample animation chosen](docs/images/guide/drawer-background-sequence.png)
+
 Two samples come with the pack, so there is something to try at once: the
 picture **`sample/default_sample.png`** and the 12-frame sequence **`sample`**.
-They are read from the pack (`nova_player/samples/`); a folder of your own
-called `sample` takes their place.
+They are read from the pack (`nova_player/samples/`), marked *included sample*
+in the lists; a folder of your own called `sample` takes their place.
+
+For animations, the **Sequence playback** card adds **Ping-pong** (forward,
+then back, so a few images loop without a jump), **Blend between frames**
+(a crossfade, so a handful of stills moves smoothly), **Move on the beat**
+(the animation surges forward on each kick and glides in between; **Speed
+between beats** sets the mix) and **Speed follows music**.
 
 The picture has its own effects, separate from the view in front of it:
 **Bass zoom pulse** (the picture punches in on the kick), **Blur**, **Darken**,
@@ -381,7 +438,7 @@ a recorded sequence.
 
 ### Save as video
 
-Open the drawer's **Save as video** section, pick a size (720p, 1080p, 1440p,
+Open the drawer's **Save as video** section, pick a size (720p, 1080p, 1440p, 4K,
 square or vertical for phones), frame rate and quality, and press
 **● Record video**. The song plays from the start and the view is recorded
 with the song's audio; when the song ends the video file downloads by itself.
@@ -390,13 +447,28 @@ resolution however small the node is. It records in real time, so a 3-minute
 song takes 3 minutes; pausing the song pauses the recording. MP4 (H.264) in
 Chrome, Edge and the ComfyUI desktop app; WebM in Firefox.
 
-Optional extras, each a toggle: **fade in/out**, a **title and artist**
-overlay with its own font, size and colour, a **logo** in a corner, **4K** and a **YouTube** quality setting,
-saving straight into **ComfyUI's output folder**, and **Render faster than
-real time**: the whole song rendered frame by frame without playing it, no
-dropped frames, as a WebM. For image-sequence backgrounds: **ping-pong**
-loops, **blending** between frames, **movement that surges on each beat**, and a
-**Ken Burns** slow zoom and pan.
+![A frame from a rendered video: Ribbon over the sample animation, title, artist and logo](docs/images/guide/video-frame.png)
+
+Optional extras, each a toggle in its own card:
+
+- **Fade in and out:** the picture and the sound together.
+- **Title and artist:** over the video, with a font, size and colour for each
+  line, a position, and how long it stays.
+- **Logo:** any picture from the backgrounds folder, in a corner, with a size
+  and opacity.
+- **4K** and 1440p, 60 fps, and a **YouTube** quality setting (YouTube's
+  recommended upload bit rate for the size).
+- **Save to** your downloads, **ComfyUI's output folder**
+  (`output/nova_player/videos/`, never overwriting) or both.
+- **Render faster than real time:** the whole song rendered frame by frame
+  without playing it, with no dropped frames, as a WebM. It needs a browser
+  with WebCodecs (Chrome, Edge, the ComfyUI desktop app).
+
+<p>
+  <img src="docs/images/guide/drawer-video.png" alt="The Save as video section, in cards" width="300">
+  &nbsp;
+  <img src="docs/images/guide/drawer-title.png" alt="The Title card: font, size and colour per line" width="220">
+</p>
 
 ---
 
